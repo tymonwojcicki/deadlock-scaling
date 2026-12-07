@@ -17,6 +17,10 @@
       win chance from the game state alone. Each hero's curve shows how much its team gains or loses as the match goes on.
     </p>
     <p class="finding" id="finding">Loading the curves…</p>
+    <p class="disclosure">
+      This is vibecoded. I built it with Claude, an AI model, which wrote most of the code and analysis while I
+      directed it and checked the results. It's a hobby project, not peer-reviewed research.
+    </p>
   </header>
 
   <main>
@@ -66,7 +70,7 @@
         <p>
           A model looks at the state of a match (each player's souls, level, kills, deaths and assists, who is dead,
           and which objectives have fallen) and predicts each team's chance to win. It never sees which heroes are
-          playing. Every few minutes we read that chance again. For each hero we average how much its team's chance
+          playing. I read that chance again every few minutes. For each hero, I average how much its team's chance
           moved, and add those moves up over the match. That running total is the curve.
         </p>
       </details>
@@ -122,6 +126,7 @@
       Match data from <a href="https://deadlock-api.com">deadlock-api.com</a>.
       <a href="power_curves.csv">Download the curves (CSV)</a>.
       Code on <a href="https://github.com/tymonwojcicki/deadlock-scaling">GitHub</a>.
+      Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude.
     </p>
     <p class="small">Not affiliated with Valve.</p>
   </footer>

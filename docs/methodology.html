@@ -18,22 +18,26 @@
         How the hero power curves are built: a win probability model that cannot see heroes, read at fixed moments of
         every match, with each hero credited for how its team's odds moved.
       </p>
+      <p class="disclosure">
+        This is vibecoded. I built it with Claude, an AI model, which wrote most of the code and analysis while I
+        directed it and checked the results. It's a hobby project, not peer-reviewed research.
+      </p>
 
       <h2>The question</h2>
       <p>
         Players say a hero "scales" when it gets stronger relative to others as a match goes on. Win rate alone can't
-        show this: it is one number per match. We want a curve over game time.
+        show this: it is one number per match. I wanted a curve over game time instead.
       </p>
       <p>
         The approach separates two things. A model learns how much the visible game state (souls, levels, kills,
-        objectives) is worth, without knowing the heroes. Then, for each hero, we measure how its team's predicted odds
+        objectives) is worth, without knowing the heroes. Then, for each hero, I measure how its team's predicted odds
         change from one moment to the next. If a hero's team keeps gaining ground faster than the state alone predicts,
         the hero is getting stronger in that phase of the game.
       </p>
 
       <h2>Data</h2>
       <p>
-        Matches come from the public <a href="https://deadlock-api.com">Deadlock API</a> data lake. We used 500,960
+        Matches come from the public <a href="https://deadlock-api.com">Deadlock API</a> data lake. I used 500,960
         matches played after the 26 November 2026 balance patch, sampled evenly across that period.
       </p>
       <ul>
@@ -96,7 +100,7 @@
         Each step is placed in the snapshot interval in which it ends.
       </p>
       <p>
-        For each hero and interval, we average the change over that hero's matches still running at the start of the
+        For each hero and interval, I average the change over that hero's matches still running at the start of the
         interval. A hero on the first team gets the change as is; a hero on the second team gets it with the sign flipped.
         The hero's power at a given minute is the running total of these averages up to that minute.
       </p>
@@ -139,6 +143,7 @@
     <p class="small">
       Match data from <a href="https://deadlock-api.com">deadlock-api.com</a>.
       <a href="power_curves.csv">Download the curves (CSV)</a>.
+      Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude.
       Not affiliated with Valve.
     </p>
   </footer>
