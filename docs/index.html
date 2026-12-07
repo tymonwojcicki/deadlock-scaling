@@ -62,62 +62,12 @@
       <ol class="ranking" id="ranking"></ol>
     </section>
 
-    <section class="section page faq" aria-labelledby="faq-title">
-      <h2 id="faq-title">Questions</h2>
-
-      <details>
-        <summary>How is power calculated?</summary>
-        <p>
-          The model predicts each team's chance to win from each player's souls, level, kills, deaths, assists and
-          whether they are dead, plus the objectives each team has lost. It does not see the heroes. The prediction is
-          made every 3 to 5 minutes. For each hero, the changes in its team's chance are averaged across matches and
-          added up over time.
-        </p>
-      </details>
-
-      <details>
-        <summary>Why doesn't the model use heroes?</summary>
-        <p>
-          If the model knew the heroes, it would already account for them, and their effect would not show up in the
-          changes. Without heroes, any gain a team makes beyond what its souls and objectives explain is credited to
-          its heroes.
-        </p>
-      </details>
-
-      <details>
-        <summary>What does +10 points at 50 minutes mean?</summary>
-        <p>
-          In this hero's matches that lasted 50 minutes, its team gained 10 percentage points more chance to win, on
-          average, than an average hero's team.
-        </p>
-      </details>
-
-      <details>
-        <summary>Why are the late curves wider apart?</summary>
-        <p>
-          Fewer matches last that long: about 5,000 per hero at 60 minutes, against up to 225,000 at the start. Each late
-          value is based on fewer matches, so it varies more. The bands show this. The chart ends at 60 minutes because
-          past that some heroes have fewer than 500 matches.
-        </p>
-      </details>
-
-      <details>
-        <summary>Do teammates affect a hero's curve?</summary>
-        <p>
-          Yes. All six heroes on a team receive the same change. A hero that is often played with a strong late-game
-          hero receives part of that hero's curve.
-        </p>
-      </details>
-
-      <details>
-        <summary>Which matches are included?</summary>
-        <p>
-          Standard 6v6 matchmaking, ranked and unranked, all ranks, played since the 26 November 2026 patch. Matches with
-          a leaver or an abnormal ending are excluded.
-        </p>
-      </details>
-
-      <p><a href="methodology.html">Full methodology</a></p>
+    <section class="section page" aria-labelledby="method-title">
+      <h2 id="method-title">Methodology</h2>
+      <p>
+        Data, model, how the curves are calculated, how to read them, and limitations:
+        <a href="methodology.html">full methodology</a>.
+      </p>
     </section>
   </main>
 

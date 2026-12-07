@@ -49,6 +49,11 @@
         85 values in total. Hero ids, items, max health, weapon power, spirit power and damage types are excluded,
         because they identify the hero. Players are ordered by net worth so that player slots carry no information.
       </p>
+      <p>
+        The model does not receive the heroes. If it did, its predictions would already include each hero's expected
+        effect, and the changes would not show it. Without heroes, any change in a team's chance to win that the game
+        state does not explain is credited to the team's heroes.
+      </p>
 
       <h2>Model</h2>
       <p>
@@ -90,9 +95,19 @@
         interval. Heroes on the first team receive the change; heroes on the second team receive it with the opposite
         sign. A hero's power at a given minute is the sum of these averages up to that minute.
       </p>
+
+      <h2>Reading the curves</h2>
       <p>
         In every match six heroes receive a change and six receive its opposite, so the changes average to zero across
-        heroes. Zero is average; a positive value means the hero's team gained more than average.
+        heroes. A power of zero is average.
+      </p>
+      <p>
+        A power of +10 at 50 minutes means the hero's interval averages from the start to minute 50 add up to +10
+        percentage points: its team's chance to win rose 10 points more than an average hero's team.
+      </p>
+      <p>
+        The slope shows when a hero gains or loses. A rising section means the hero's team gains more than average
+        during that period; a falling section means it gains less.
       </p>
 
       <h2>Uncertainty</h2>
