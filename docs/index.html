@@ -13,20 +13,20 @@
   <header class="site-header page">
     <h1>Machine learning Deadlock hero scaling</h1>
     <p class="description">
-      When is each hero strong? A model trained on 500,960 matches since the 26 November 2026 patch predicts
-      win chance from the game state alone. Each hero's curve shows how much its team gains or loses as the match goes on.
+      Power curves for every Deadlock hero, based on 500,960 matches played since the 26 November 2026 patch.
+      A model predicts each team's chance to win from the game state, without knowing the heroes.
+      A hero's curve is the average change in its team's chance to win over the course of a match.
     </p>
     <p class="finding" id="finding">Loading the curves…</p>
     <p class="disclosure">
-      This is vibecoded. I built it with Claude, an AI model, which wrote most of the code and analysis while I
-      directed it and checked the results. It's a hobby project, not peer-reviewed research.
+      Vibecoded with Claude. Claude wrote most of the code and analysis; I directed it and checked the results.
     </p>
   </header>
 
   <main>
     <section class="section page" aria-labelledby="compare-title">
       <h2 id="compare-title">Compare heroes</h2>
-      <p class="small">Pick up to three. Grey lines are the other heroes; hover the chart to read values.</p>
+      <p class="small">Up to three heroes. Grey lines are the other heroes. Hover over the chart to see values.</p>
 
       <div class="picker">
         <div id="picked-heroes" class="picked-heroes"></div>
@@ -39,20 +39,20 @@
       </div>
 
       <div class="chart" id="chart">
-        <svg id="chart-svg" role="img" aria-label="Power curves of the picked heroes over game time"></svg>
+        <svg id="chart-svg" role="img" aria-label="Power curves of the selected heroes over game time"></svg>
         <div class="tooltip" id="tooltip" hidden></div>
       </div>
       <p class="small">
-        Power is the running total of the hero's team's win chance gained, in percentage points.
-        Shaded bands are 95% intervals.
+        Power: total change in the team's chance to win since the start of the match, in percentage points.
+        Shaded bands: 95% intervals.
       </p>
     </section>
 
     <section class="section page" aria-labelledby="ranking-title">
       <div class="ranking-header">
         <div>
-          <h2 id="ranking-title">Ranking at a moment</h2>
-          <p class="small">Click a hero to add it to the chart.</p>
+          <h2 id="ranking-title">Ranking by minute</h2>
+          <p class="small">Select a hero to add it to the chart.</p>
         </div>
         <label>
           <span class="small">Minute</span>
@@ -66,69 +66,68 @@
       <h2 id="faq-title">Questions</h2>
 
       <details>
-        <summary>How is a hero's power measured?</summary>
+        <summary>How is power calculated?</summary>
         <p>
-          A model looks at the state of a match (each player's souls, level, kills, deaths and assists, who is dead,
-          and which objectives have fallen) and predicts each team's chance to win. It never sees which heroes are
-          playing. I read that chance again every few minutes. For each hero, I average how much its team's chance
-          moved, and add those moves up over the match. That running total is the curve.
+          The model predicts each team's chance to win from each player's souls, level, kills, deaths, assists and
+          whether they are dead, plus the objectives each team has lost. It does not see the heroes. The prediction is
+          made every 3 to 5 minutes. For each hero, the changes in its team's chance are averaged across matches and
+          added up over time.
         </p>
       </details>
 
       <details>
-        <summary>Why doesn't the model look at heroes?</summary>
+        <summary>Why doesn't the model use heroes?</summary>
         <p>
-          So the curve shows what heroes do to the game, not what the model expects of them. If a hero's team keeps
-          gaining ground between two moments, beyond what its souls and objectives already explain, that gain shows
-          up on the hero's curve.
+          If the model knew the heroes, it would already account for them, and their effect would not show up in the
+          changes. Without heroes, any gain a team makes beyond what its souls and objectives explain is credited to
+          its heroes.
         </p>
       </details>
 
       <details>
         <summary>What does +10 points at 50 minutes mean?</summary>
         <p>
-          Across this hero's matches still running at 50 minutes, its team has gained, on average, 10 percentage points
-          of win chance since the start, more than an average hero's team would.
+          In this hero's matches that lasted 50 minutes, its team gained 10 percentage points more chance to win, on
+          average, than an average hero's team.
         </p>
       </details>
 
       <details>
-        <summary>Why do the late curves spread out so much?</summary>
+        <summary>Why are the late curves wider apart?</summary>
         <p>
-          Few matches last that long, around 5,000 per hero at 60 minutes against 200,000 early on, and the ones that do
-          are close games where every fight swings the result. The shaded bands widen to show this. The chart stops at
-          60 minutes because beyond it some heroes have fewer than 500 matches.
+          Fewer matches last that long: about 5,000 per hero at 60 minutes, against up to 225,000 at the start. Each late
+          value is based on fewer matches, so it varies more. The bands show this. The chart ends at 60 minutes because
+          past that some heroes have fewer than 500 matches.
         </p>
       </details>
 
       <details>
-        <summary>Does a strong teammate inflate a hero's curve?</summary>
+        <summary>Do teammates affect a hero's curve?</summary>
         <p>
-          A little. Credit is shared equally across the team, so a hero often played alongside a strong late-game hero
-          borrows some of that curve. With half a million matches most pairings average out, but not all.
+          Yes. All six heroes on a team receive the same change. A hero that is often played with a strong late-game
+          hero receives part of that hero's curve.
         </p>
       </details>
 
       <details>
         <summary>Which matches are included?</summary>
         <p>
-          Standard 6v6 matchmaking, ranked and unranked, all ranks together, since the 26 November 2026 balance patch.
-          Matches with a leaver or without a normal win are left out.
+          Standard 6v6 matchmaking, ranked and unranked, all ranks, played since the 26 November 2026 patch. Matches with
+          a leaver or an abnormal ending are excluded.
         </p>
       </details>
 
-      <p><a href="methodology.html">Read the full methodology</a></p>
+      <p><a href="methodology.html">Full methodology</a></p>
     </section>
   </main>
 
   <footer class="site-footer page">
     <p class="small">
-      Match data from <a href="https://deadlock-api.com">deadlock-api.com</a>.
-      <a href="power_curves.csv">Download the curves (CSV)</a>.
-      Code on <a href="https://github.com/tymonwojcicki/deadlock-scaling">GitHub</a>.
-      Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude.
+      Match data: <a href="https://deadlock-api.com">deadlock-api.com</a>.
+      Data: <a href="power_curves.csv">power_curves.csv</a>.
+      Code: <a href="https://github.com/tymonwojcicki/deadlock-scaling">GitHub</a>.
     </p>
-    <p class="small">Not affiliated with Valve.</p>
+    <p class="small">Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
   </footer>
 
   <script src="app.js"></script>

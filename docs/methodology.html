@@ -15,123 +15,109 @@
       <p class="small"><a href="index.html">Back to the curves</a></p>
       <h1>Methodology</h1>
       <p class="description">
-        How the hero power curves are built: a win probability model that cannot see heroes, read at fixed moments of
-        every match, with each hero credited for how its team's odds moved.
+        A model predicts each team's chance to win from the game state, without knowing the heroes. The prediction is
+        made at fixed times in every match. Each hero is credited with the changes in its team's chance to win.
       </p>
       <p class="disclosure">
-        This is vibecoded. I built it with Claude, an AI model, which wrote most of the code and analysis while I
-        directed it and checked the results. It's a hobby project, not peer-reviewed research.
-      </p>
-
-      <h2>The question</h2>
-      <p>
-        Players say a hero "scales" when it gets stronger relative to others as a match goes on. Win rate alone can't
-        show this: it is one number per match. I wanted a curve over game time instead.
-      </p>
-      <p>
-        The approach separates two things. A model learns how much the visible game state (souls, levels, kills,
-        objectives) is worth, without knowing the heroes. Then, for each hero, I measure how its team's predicted odds
-        change from one moment to the next. If a hero's team keeps gaining ground faster than the state alone predicts,
-        the hero is getting stronger in that phase of the game.
+        Vibecoded with Claude. Claude wrote most of the code and analysis; I directed it and checked the results.
       </p>
 
       <h2>Data</h2>
       <p>
-        Matches come from the public <a href="https://deadlock-api.com">Deadlock API</a> data lake. I used 500,960
-        matches played after the 26 November 2026 balance patch, sampled evenly across that period.
+        Matches come from the <a href="https://deadlock-api.com">Deadlock API</a> data lake: 500,960 matches played
+        after the 26 November 2026 patch, sampled evenly across that period.
       </p>
       <ul>
-        <li>Standard 6v6 matchmaking, ranked and unranked, all ranks pooled.</li>
-        <li>Only matches with a normal win; matches with a leaver are removed.</li>
-        <li>Matches must have all twelve players recorded at every snapshot.</li>
+        <li>Standard 6v6 matchmaking, ranked and unranked, all ranks.</li>
+        <li>Matches with a leaver or an abnormal ending are excluded.</li>
+        <li>All twelve players must be recorded at every snapshot.</li>
       </ul>
       <p>
-        The game records each player's stats at fixed snapshots: every 3 minutes up to minute 15, every 5 minutes after
-        that, and at the end of the match. That gives 5,036,014 snapshots in total.
+        The game records player stats at fixed snapshots: every 3 minutes up to minute 15, every 5 minutes after that,
+        and at the end of the match. The data has 5,036,014 snapshots.
       </p>
 
       <h2>Game state</h2>
-      <p>At each snapshot the model sees, for both teams:</p>
+      <p>At each snapshot the model receives, for both teams:</p>
       <ul>
-        <li>For each of the six players, ordered by net worth: net worth, level, kills, deaths, assists, and whether the player is dead at that moment.</li>
-        <li>Guardians, Walkers, Base Guardians, Shrines and the Patron lost so far.</li>
-        <li>Mid-boss rejuvenators claimed so far.</li>
+        <li>For each player, ordered by net worth: net worth, level, kills, deaths, assists, and whether the player is dead.</li>
+        <li>Guardians, Walkers, Base Guardians, Shrines and the Patron lost.</li>
+        <li>Mid-boss rejuvenators claimed.</li>
         <li>Game time.</li>
       </ul>
       <p>
-        That is 85 numbers. Nothing that reveals a hero is included: no hero ids, items, max health, weapon or spirit
-        power, or damage types. Ordering players by net worth means the model can't tell anyone apart by slot.
+        85 values in total. Hero ids, items, max health, weapon power, spirit power and damage types are excluded,
+        because they identify the hero. Players are ordered by net worth so that player slots carry no information.
       </p>
 
-      <h2>Win probability model</h2>
+      <h2>Model</h2>
       <p>
-        A gradient-boosted tree model (LightGBM) predicts the chance that the first team wins. Each prediction is
-        averaged with the prediction for the same state seen from the other side, so the two teams' chances always add
-        up to exactly 100%.
+        LightGBM predicts the chance that the first team wins. Each prediction is averaged with the prediction for the
+        same state with the teams swapped, so the two teams' chances add up to 100%.
       </p>
       <p>
-        To keep a match's own result out of its curve, matches are split into two halves. Each half is predicted by a
-        model trained only on the other half. Those out-of-fold predictions feed the curves and the scores below.
+        Matches are split into two halves. Each half is predicted by a model trained on the other half, so no match is
+        predicted by a model that saw its result. These predictions are used for the curves and the scores below.
       </p>
       <div class="table-scroll">
         <table>
           <thead><tr><th>Model</th><th>Log-loss, all snapshots</th></tr></thead>
           <tbody>
             <tr><td>LightGBM</td><td>0.502</td></tr>
-            <tr><td>Logistic regression baseline</td><td>0.506</td></tr>
+            <tr><td>Logistic regression</td><td>0.506</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        The final snapshot of a match is nearly always decided, which flatters these scores. Without it, LightGBM's
-        log-loss is 0.555. Predictions are well calibrated: in every tenth of the probability range, the predicted and
-        actual win rates agree within about one percentage point.
+        The final snapshot of a match is close to certain and lowers these scores. Without final snapshots, LightGBM's
+        log-loss is 0.555. Predicted and actual win rates differ by at most about one percentage point across the
+        probability range.
       </p>
 
-      <h2>From predictions to curves</h2>
-      <p>Each match becomes a chain of steps in its first team's win probability:</p>
+      <h2>Curves</h2>
+      <p>Each match is a sequence of changes in the first team's chance to win:</p>
       <ol>
-        <li>From 50% at the start (the teams are symmetric) to the first snapshot.</li>
+        <li>From 50% at the start to the first snapshot.</li>
         <li>From each snapshot to the next.</li>
-        <li>From the final snapshot to the actual result, 100% or 0%.</li>
+        <li>From the final snapshot to the result, 100% or 0%.</li>
       </ol>
       <p>
-        The last step matters: without it, heroes that close out matches would never get credit for the win itself.
-        Each step is placed in the snapshot interval in which it ends.
+        The last change credits the heroes on the winning team for ending the match. Each change is assigned to the
+        snapshot interval in which it ends.
       </p>
       <p>
-        For each hero and interval, I average the change over that hero's matches still running at the start of the
-        interval. A hero on the first team gets the change as is; a hero on the second team gets it with the sign flipped.
-        The hero's power at a given minute is the running total of these averages up to that minute.
+        For each hero and interval, the changes are averaged over the hero's matches still running at the start of the
+        interval. Heroes on the first team receive the change; heroes on the second team receive it with the opposite
+        sign. A hero's power at a given minute is the sum of these averages up to that minute.
       </p>
       <p>
-        Every match credits six heroes with a gain and six with the same loss, so across all heroes the changes cancel.
-        A power of zero means average; positive means the hero's team gains ground faster than average.
+        In every match six heroes receive a change and six receive its opposite, so the changes average to zero across
+        heroes. Zero is average; a positive value means the hero's team gained more than average.
       </p>
 
       <h2>Uncertainty</h2>
       <p>
-        A well-calibrated win probability behaves like a fair bet: its future changes can't be predicted from its past.
-        That makes changes in different intervals roughly uncorrelated, so the variance of the running total is the sum
-        of the variances of each interval's average. The shaded bands are 95% intervals from that sum.
+        For a calibrated model, changes in the predicted chance in different intervals are close to uncorrelated. The
+        variance of a hero's power is therefore the sum of the variances of the interval averages. The bands are 95%
+        intervals based on that variance.
       </p>
       <p>
-        Early on each hero has around 40,000 to 225,000 matches and the bands are a fraction of a point wide. At 60
-        minutes only about 800 to 5,500 matches per hero remain, and the bands widen to around ±1 to 3 points. The chart
-        stops at 60 minutes; past it some heroes have fewer than 500 matches.
+        At the start each hero has between 38,000 and 226,000 matches, and the bands are under half a point wide. At 60
+        minutes each hero has between 800 and 5,500 matches, and the bands are between ±1.1 and ±2.9 points. The chart
+        ends at 60 minutes; past that some heroes have fewer than 500 matches.
       </p>
 
       <h2>Limitations</h2>
       <ul>
-        <li><strong>Shared credit.</strong> All six heroes on a team receive the same change. A hero usually played with a strong late-game partner borrows some of that partner's curve.</li>
-        <li><strong>Survivorship.</strong> Late values describe only matches that last that long, which are usually close ones.</li>
-        <li><strong>State the model can't see.</strong> Anything that isn't in the 85 numbers (items, positions, cooldowns, urn runs) shows up as hero strength if it correlates with the hero.</li>
-        <li><strong>Pooled ranks.</strong> A hero can scale differently at high and low ranks; these curves average over everyone.</li>
-        <li><strong>One patch.</strong> The curves describe the game since 26 November 2026 and will drift with balance changes.</li>
+        <li>All six heroes on a team receive the same change, so a hero's curve includes part of its teammates' effect.</li>
+        <li>Late values only cover matches that lasted that long.</li>
+        <li>Anything the model does not receive, such as items or positioning, is credited to the heroes.</li>
+        <li>All ranks are combined.</li>
+        <li>The curves cover the game since the 26 November 2026 patch only.</li>
       </ul>
 
-      <h2>Reproduce it</h2>
-      <p>The code is on <a href="https://github.com/tymonwojcicki/deadlock-scaling">GitHub</a>. On a 16-core machine with 15 GB of RAM it takes about seven minutes:</p>
+      <h2>Reproduce</h2>
+      <p>Code: <a href="https://github.com/tymonwojcicki/deadlock-scaling">GitHub</a>. Runtime is about seven minutes on 16 CPU cores with 15 GB of RAM.</p>
       <pre><code>python -m venv .venv &amp;&amp; .venv/bin/pip install -r requirements.txt
 .venv/bin/python ingest.py   # 500k matches into data/match_snapshots
 .venv/bin/python train.py    # out-of-fold win probabilities
@@ -141,11 +127,10 @@
 
   <footer class="site-footer page">
     <p class="small">
-      Match data from <a href="https://deadlock-api.com">deadlock-api.com</a>.
-      <a href="power_curves.csv">Download the curves (CSV)</a>.
-      Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude.
-      Not affiliated with Valve.
+      Match data: <a href="https://deadlock-api.com">deadlock-api.com</a>.
+      Data: <a href="power_curves.csv">power_curves.csv</a>.
     </p>
+    <p class="small">Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
   </footer>
 </body>
 </html>

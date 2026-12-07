@@ -289,8 +289,8 @@ function renderFinding() {
   const early = document.createElement("strong");
   early.textContent = earlyHero.name;
   finding.replaceChildren(
-    late, ` scales hardest: ${formatPoints(powerAt(lateHero, CHART_END_SECONDS))} points by 60 minutes. `,
-    early, ` is strongest early: ${formatPoints(powerAt(earlyHero, EARLY_GAME_SECONDS))} points at 15 minutes.`,
+    "Highest at 60 minutes: ", late, `, ${formatPoints(powerAt(lateHero, CHART_END_SECONDS))} points. `,
+    "Highest at 15 minutes: ", early, `, ${formatPoints(powerAt(earlyHero, EARLY_GAME_SECONDS))} points.`,
   );
 }
 
