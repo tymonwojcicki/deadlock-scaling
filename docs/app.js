@@ -2,15 +2,41 @@
 "use strict";
 
 const CHART_END_SECONDS = 3600; // past 60 minutes some heroes have fewer than 500 matches
-const EARLY_GAME_SECONDS = 900;
+const EARLY_INTERVAL_END_SECONDS = 720; // minutes 9–12
+const MID_INTERVAL_END_SECONDS = 2400; // minutes 35–40
+const LATE_INTERVAL_END_SECONDS = 3600; // minutes 55–60
 const MAX_PICKED_HEROES = 3;
 const PICK_COLORS = ["var(--sapphire)", "var(--amber)", "var(--soul)"];
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
+// Strength answers "who do I want on my team during these minutes"; power is the running total of strength.
+const CHART_MODES = {
+  strength: {
+    valueOf: (point) => point.strength,
+    standardErrorOf: (point) => point.strengthStandardError,
+    // plotted at the middle of the interval it describes
+    secondsOf: (point) => (point.intervalStartSeconds + point.seconds) / 2,
+    format: (fraction) => formatPoints(fraction, 2),
+    caption:
+      "Strength: how much more the team's chance to win rises per minute during that interval than an average hero's team's, " +
+      "in percentage points per minute, at equal game state. Shaded bands: 95% intervals.",
+  },
+  power: {
+    valueOf: (point) => point.power,
+    standardErrorOf: (point) => point.standardError,
+    secondsOf: (point) => point.seconds,
+    format: (fraction) => formatPoints(fraction, 1),
+    caption:
+      "Running total: change in the team's chance to win since the start of the match, in percentage points. " +
+      "Shaded bands: 95% intervals.",
+  },
+};
+
 const state = {
   heroes: [],
   pickedHeroes: [],
-  rankingSeconds: CHART_END_SECONDS,
+  chartMode: "strength",
+  rankingSeconds: MID_INTERVAL_END_SECONDS,
 };
 
 // ---------- Data ----------
@@ -28,44 +54,84 @@ function parseCurves(csvText) {
     if (seconds > CHART_END_SECONDS) continue;
 
     if (!heroesById.has(row.hero_id)) {
-      heroesById.set(row.hero_id, {
-        id: row.hero_id,
-        name: row.hero_name,
-        // every match starts at even odds, so every curve starts at zero
-        points: [{ seconds: 0, power: 0, standardError: 0, games: null }],
-      });
+      heroesById.set(row.hero_id, { id: row.hero_id, name: row.hero_name, points: [] });
     }
     heroesById.get(row.hero_id).points.push({
       seconds,
+      averageChange: Number(row.average_win_probability_change),
       power: Number(row.power),
       standardError: Number(row.power_standard_error),
       games: Number(row.games),
     });
   }
-  return [...heroesById.values()];
+
+  const heroes = [...heroesById.values()];
+  for (const hero of heroes) {
+    hero.points.sort((first, second) => first.seconds - second.seconds);
+    addIntervalStrength(hero.points);
+  }
+  return heroes;
 }
 
-function powerAt(hero, seconds) {
-  return hero.points.find((point) => point.seconds === seconds)?.power ?? NaN;
+// Intervals are 3 minutes long up to minute 15 and 5 minutes after, so changes are divided by the interval's length.
+function addIntervalStrength(points) {
+  let previousSeconds = 0;
+  let previousPowerVariance = 0;
+  for (const point of points) {
+    const intervalMinutes = (point.seconds - previousSeconds) / 60;
+    const powerVariance = point.standardError ** 2;
+    point.intervalStartSeconds = previousSeconds;
+    point.strength = point.averageChange / intervalMinutes;
+    // The power's variance is the running sum of interval variances, so one interval's variance is the difference.
+    point.strengthStandardError = Math.sqrt(Math.max(0, powerVariance - previousPowerVariance)) / intervalMinutes;
+    previousSeconds = point.seconds;
+    previousPowerVariance = powerVariance;
+  }
 }
 
-function strongestHeroAt(seconds) {
-  return state.heroes.reduce((best, hero) => (powerAt(hero, seconds) > powerAt(best, seconds) ? hero : best));
+function pointAt(hero, seconds) {
+  return hero.points.find((point) => point.seconds === seconds);
+}
+
+function strengthAt(hero, seconds) {
+  return pointAt(hero, seconds)?.strength ?? NaN;
+}
+
+function heroesByStrengthAt(seconds) {
+  return [...state.heroes].sort((first, second) => strengthAt(second, seconds) - strengthAt(first, seconds));
 }
 
 function snapshotTimes() {
-  return state.heroes[0].points.map((point) => point.seconds).filter((seconds) => seconds > 0);
+  return state.heroes[0].points.map((point) => point.seconds);
+}
+
+// Every match starts at even odds, so the running total starts at zero.
+function chartPoints(hero) {
+  if (state.chartMode !== "power") return hero.points;
+  return [{ seconds: 0, power: 0, standardError: 0 }, ...hero.points];
 }
 
 // ---------- Formatting ----------
 
-function formatPoints(fraction) {
+function formatPoints(fraction, decimals) {
   const sign = fraction >= 0 ? "+" : "−";
-  return `${sign}${Math.abs(fraction * 100).toFixed(1)}`;
+  return `${sign}${Math.abs(fraction * 100).toFixed(decimals)}`;
 }
 
 function formatMinutes(seconds) {
   return `${Math.round(seconds / 60)} min`;
+}
+
+function formatInterval(endSeconds) {
+  const point = pointAt(state.heroes[0], endSeconds);
+  return `${Math.round(point.intervalStartSeconds / 60)}–${Math.round(endSeconds / 60)} min`;
+}
+
+// A step of 1, 2 or 5 times a power of ten that gives about six grid lines.
+function niceGridStep(range) {
+  const roughStep = range / 6;
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  return [1, 2, 5, 10].map((factor) => factor * magnitude).find((step) => step >= roughStep);
 }
 
 // ---------- SVG helpers ----------
@@ -77,15 +143,17 @@ function svgElement(tagName, attributes = {}, textContent = null) {
   return element;
 }
 
-function linePath(points, scaleX, scaleY, valueOf = (point) => point.power) {
+function linePath(points, scaleX, scaleY, valueOf) {
+  const { secondsOf } = CHART_MODES[state.chartMode];
   return points
-    .map((point, index) => `${index === 0 ? "M" : "L"}${scaleX(point.seconds).toFixed(1)},${scaleY(valueOf(point)).toFixed(1)}`)
+    .map((point, index) => `${index === 0 ? "M" : "L"}${scaleX(secondsOf(point)).toFixed(1)},${scaleY(valueOf(point)).toFixed(1)}`)
     .join("");
 }
 
 function confidenceBandPath(points, scaleX, scaleY) {
-  const upper = linePath(points, scaleX, scaleY, (point) => point.power + 1.96 * point.standardError);
-  const lower = linePath([...points].reverse(), scaleX, scaleY, (point) => point.power - 1.96 * point.standardError);
+  const { valueOf, standardErrorOf } = CHART_MODES[state.chartMode];
+  const upper = linePath(points, scaleX, scaleY, (point) => valueOf(point) + 1.96 * standardErrorOf(point));
+  const lower = linePath([...points].reverse(), scaleX, scaleY, (point) => valueOf(point) - 1.96 * standardErrorOf(point));
   return `${upper}${lower.replace("M", "L")}Z`;
 }
 
@@ -96,30 +164,34 @@ const tooltip = document.getElementById("tooltip");
 let chartGeometry = null;
 
 function drawChart() {
+  const mode = CHART_MODES[state.chartMode];
   const width = chartSvg.clientWidth;
   const height = chartSvg.clientHeight;
   const isNarrow = width < 520;
-  const margin = { top: 12, right: isNarrow ? 12 : 120, bottom: 32, left: 48 };
+  const margin = { top: 12, right: isNarrow ? 12 : 120, bottom: 32, left: 52 };
 
-  const allPowers = state.heroes.flatMap((hero) => hero.points.map((point) => point.power));
-  const lowest = Math.min(...allPowers) - 0.01;
-  const highest = Math.max(...allPowers) + 0.01;
+  const allValues = state.heroes.flatMap((hero) => chartPoints(hero).map(mode.valueOf));
+  const padding = (Math.max(...allValues) - Math.min(...allValues)) * 0.05;
+  const lowest = Math.min(...allValues) - padding;
+  const highest = Math.max(...allValues) + padding;
   const scaleX = (seconds) => margin.left + (seconds / CHART_END_SECONDS) * (width - margin.left - margin.right);
-  const scaleY = (power) => margin.top + ((highest - power) / (highest - lowest)) * (height - margin.top - margin.bottom);
+  const scaleY = (value) => margin.top + ((highest - value) / (highest - lowest)) * (height - margin.top - margin.bottom);
   chartGeometry = { scaleX, scaleY };
 
   chartSvg.replaceChildren();
 
-  const gridStep = highest - lowest > 0.15 ? 0.05 : 0.02;
-  for (let power = Math.ceil(lowest / gridStep) * gridStep; power <= highest; power += gridStep) {
-    const isZero = Math.abs(power) < 1e-9;
+  const gridStep = niceGridStep(highest - lowest);
+  // integer steps avoid floating-point drift in the grid values
+  for (let stepIndex = Math.ceil(lowest / gridStep); stepIndex * gridStep <= highest; stepIndex += 1) {
+    const value = stepIndex * gridStep;
+    const isZero = stepIndex === 0;
     chartSvg.append(
       svgElement("line", {
-        x1: margin.left, x2: width - margin.right, y1: scaleY(power), y2: scaleY(power),
+        x1: margin.left, x2: width - margin.right, y1: scaleY(value), y2: scaleY(value),
         stroke: isZero ? "var(--other-heroes)" : "var(--rule)",
         "stroke-width": isZero ? 1.5 : 1,
       }),
-      svgElement("text", { x: margin.left - 8, y: scaleY(power) + 5, "text-anchor": "end" }, isZero ? "0" : formatPoints(power)),
+      svgElement("text", { x: margin.left - 8, y: scaleY(value) + 5, "text-anchor": "end" }, isZero ? "0" : mode.format(value)),
     );
   }
 
@@ -130,20 +202,23 @@ function drawChart() {
 
   for (const hero of state.heroes) {
     if (state.pickedHeroes.includes(hero)) continue;
-    chartSvg.append(svgElement("path", { d: linePath(hero.points, scaleX, scaleY), fill: "none", stroke: "var(--other-heroes)" }));
+    chartSvg.append(svgElement("path", { d: linePath(chartPoints(hero), scaleX, scaleY, mode.valueOf), fill: "none", stroke: "var(--other-heroes)" }));
   }
 
   state.pickedHeroes.forEach((hero, index) => {
     const color = PICK_COLORS[index];
+    const points = chartPoints(hero);
     chartSvg.append(
-      svgElement("path", { d: confidenceBandPath(hero.points, scaleX, scaleY), fill: color, opacity: 0.15 }),
+      svgElement("path", { d: confidenceBandPath(points, scaleX, scaleY), fill: color, opacity: 0.15 }),
       svgElement("path", {
-        d: linePath(hero.points, scaleX, scaleY), fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round",
+        d: linePath(points, scaleX, scaleY, mode.valueOf), fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round",
       }),
     );
     if (!isNarrow) {
-      const lastPoint = hero.points.at(-1);
-      chartSvg.append(svgElement("text", { x: scaleX(lastPoint.seconds) + 8, y: scaleY(lastPoint.power) + 5, class: "line-label" }, hero.name));
+      const lastPoint = points.at(-1);
+      chartSvg.append(
+        svgElement("text", { x: scaleX(mode.secondsOf(lastPoint)) + 8, y: scaleY(mode.valueOf(lastPoint)) + 5, class: "line-label" }, hero.name),
+      );
     }
   });
 
@@ -151,10 +226,11 @@ function drawChart() {
     svgElement("line", { id: "crosshair", y1: margin.top, y2: height - margin.bottom, stroke: "var(--ink-soft)", "stroke-dasharray": "3 3", visibility: "hidden" }),
     svgElement("path", { id: "hovered-line", fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, visibility: "hidden" }),
   );
+  document.getElementById("chart-caption").textContent = mode.caption;
 }
 
-function tooltipRow(hero, color, seconds) {
-  const point = hero.points.find((candidate) => candidate.seconds === seconds);
+function tooltipRow(hero, color, point) {
+  const mode = CHART_MODES[state.chartMode];
   const row = document.createElement("div");
   row.className = "tooltip-row";
   const swatch = document.createElement("span");
@@ -163,38 +239,45 @@ function tooltipRow(hero, color, seconds) {
   const name = document.createElement("span");
   name.textContent = hero.name;
   const value = document.createElement("b");
-  value.textContent = `${formatPoints(point.power)} ± ${(1.96 * point.standardError * 100).toFixed(1)}`;
+  value.textContent = `${mode.format(mode.valueOf(point))} ± ${mode.format(1.96 * mode.standardErrorOf(point)).slice(1)}`;
   row.append(swatch, name, value);
   return row;
 }
 
 function showTooltip(event) {
   if (!chartGeometry) return;
+  const mode = CHART_MODES[state.chartMode];
   const bounds = chartSvg.getBoundingClientRect();
   const pointerX = event.clientX - bounds.left;
   const pointerY = event.clientY - bounds.top;
   const { scaleX, scaleY } = chartGeometry;
 
-  const times = [0, ...snapshotTimes()];
-  const seconds = times.reduce((closest, time) => (Math.abs(scaleX(time) - pointerX) < Math.abs(scaleX(closest) - pointerX) ? time : closest));
+  // Every hero has the same snapshot grid, so the nearest point's index is the same for all of them.
+  const distanceToPointer = (point) => Math.abs(scaleX(mode.secondsOf(point)) - pointerX);
+  const referencePoints = chartPoints(state.heroes[0]);
+  const pointIndex = referencePoints.reduce(
+    (closestIndex, point, index) => (distanceToPointer(point) < distanceToPointer(referencePoints[closestIndex]) ? index : closestIndex), 0);
+  const pointOf = (hero) => chartPoints(hero)[pointIndex];
   const nearestHero = state.heroes.reduce((closest, hero) =>
-    Math.abs(scaleY(powerAt(hero, seconds)) - pointerY) < Math.abs(scaleY(powerAt(closest, seconds)) - pointerY) ? hero : closest);
+    Math.abs(scaleY(mode.valueOf(pointOf(hero))) - pointerY) < Math.abs(scaleY(mode.valueOf(pointOf(closest))) - pointerY) ? hero : closest);
 
+  const crosshairX = scaleX(mode.secondsOf(referencePoints[pointIndex]));
   const crosshair = document.getElementById("crosshair");
-  crosshair.setAttribute("x1", scaleX(seconds));
-  crosshair.setAttribute("x2", scaleX(seconds));
+  crosshair.setAttribute("x1", crosshairX);
+  crosshair.setAttribute("x2", crosshairX);
   crosshair.setAttribute("visibility", "visible");
 
   const nearestIsPicked = state.pickedHeroes.includes(nearestHero);
   const hoveredLine = document.getElementById("hovered-line");
-  hoveredLine.setAttribute("d", linePath(nearestHero.points, scaleX, scaleY));
+  hoveredLine.setAttribute("d", linePath(chartPoints(nearestHero), scaleX, scaleY, mode.valueOf));
   hoveredLine.setAttribute("visibility", nearestIsPicked ? "hidden" : "visible");
 
+  const referencePoint = referencePoints[pointIndex];
   const heading = document.createElement("div");
-  heading.textContent = formatMinutes(seconds);
+  heading.textContent = state.chartMode === "strength" ? formatInterval(referencePoint.seconds) : formatMinutes(referencePoint.seconds);
   heading.style.fontWeight = "600";
-  const rows = state.pickedHeroes.map((hero, index) => tooltipRow(hero, PICK_COLORS[index], seconds));
-  if (!nearestIsPicked) rows.push(tooltipRow(nearestHero, "var(--ink)", seconds));
+  const rows = state.pickedHeroes.map((hero, index) => tooltipRow(hero, PICK_COLORS[index], pointOf(hero)));
+  if (!nearestIsPicked) rows.push(tooltipRow(nearestHero, "var(--ink)", pointOf(nearestHero)));
   tooltip.replaceChildren(heading, ...rows);
   tooltip.hidden = false;
 
@@ -242,18 +325,18 @@ function renderPickedHeroes() {
 
 function renderRanking() {
   const seconds = state.rankingSeconds;
-  const ranked = [...state.heroes].sort((first, second) => powerAt(second, seconds) - powerAt(first, seconds));
-  const largestMagnitude = Math.max(...ranked.map((hero) => Math.abs(powerAt(hero, seconds))));
+  const ranked = heroesByStrengthAt(seconds);
+  const largestMagnitude = Math.max(...ranked.map((hero) => Math.abs(strengthAt(hero, seconds))));
 
   const items = ranked.map((hero) => {
-    const power = powerAt(hero, seconds);
+    const point = pointAt(hero, seconds);
     const pickIndex = state.pickedHeroes.indexOf(hero);
-    const halfWidthPercent = (Math.abs(power) / largestMagnitude) * 50;
+    const halfWidthPercent = (Math.abs(point.strength) / largestMagnitude) * 50;
 
     const bar = document.createElement("span");
     bar.className = "bar";
     bar.style.width = `${halfWidthPercent}%`;
-    bar.style.left = power >= 0 ? "50%" : `${50 - halfWidthPercent}%`;
+    bar.style.left = point.strength >= 0 ? "50%" : `${50 - halfWidthPercent}%`;
     if (pickIndex >= 0) bar.style.background = PICK_COLORS[pickIndex];
 
     const track = document.createElement("span");
@@ -264,7 +347,8 @@ function renderRanking() {
     name.textContent = hero.name;
     const value = document.createElement("span");
     value.className = "ranking-value";
-    value.textContent = formatPoints(power);
+    value.textContent = formatPoints(point.strength, 2);
+    value.title = `95% interval ± ${(1.96 * point.strengthStandardError * 100).toFixed(2)}, ${point.games.toLocaleString()} matches`;
 
     const button = document.createElement("button");
     button.dataset.heroId = hero.id;
@@ -276,22 +360,26 @@ function renderRanking() {
     return item;
   });
   document.getElementById("ranking").replaceChildren(...items);
+
+  const typicalUncertainty = ranked.map((hero) => 1.96 * pointAt(hero, seconds).strengthStandardError).sort((first, second) => first - second)[Math.floor(ranked.length / 2)];
+  document.getElementById("ranking-uncertainty").textContent =
+    `Typical 95% interval at ${formatInterval(seconds)}: ± ${(typicalUncertainty * 100).toFixed(2)}. ` +
+    "Heroes closer together than that are not reliably different. Hover over a value for its interval and match count.";
 }
 
 // ---------- Summary ----------
 
 function renderFinding() {
-  const lateHero = strongestHeroAt(CHART_END_SECONDS);
-  const earlyHero = strongestHeroAt(EARLY_GAME_SECONDS);
   const finding = document.getElementById("finding");
-  const late = document.createElement("strong");
-  late.textContent = lateHero.name;
-  const early = document.createElement("strong");
-  early.textContent = earlyHero.name;
-  finding.replaceChildren(
-    "Highest at 60 minutes: ", late, `, ${formatPoints(powerAt(lateHero, CHART_END_SECONDS))} points. `,
-    "Highest at 15 minutes: ", early, `, ${formatPoints(powerAt(earlyHero, EARLY_GAME_SECONDS))} points.`,
-  );
+  const parts = ["Strongest hero to have on your team, at equal game state: "];
+  [EARLY_INTERVAL_END_SECONDS, MID_INTERVAL_END_SECONDS, LATE_INTERVAL_END_SECONDS].forEach((seconds, index) => {
+    const strongest = heroesByStrengthAt(seconds)[0];
+    const heroName = document.createElement("strong");
+    heroName.textContent = strongest.name;
+    parts.push(index === 0 ? "" : ", ", `${formatInterval(seconds)} `, heroName, ` (${formatPoints(strengthAt(strongest, seconds), 2)} per minute)`);
+  });
+  parts.push(".");
+  finding.replaceChildren(...parts);
 }
 
 // ---------- Start ----------
@@ -320,6 +408,12 @@ function bindEvents() {
     event.target.value = "";
   });
 
+  document.getElementById("chart-mode-select").addEventListener("change", (event) => {
+    state.chartMode = event.target.value;
+    hideTooltip();
+    drawChart();
+  });
+
   document.getElementById("minute-select").addEventListener("change", (event) => {
     state.rankingSeconds = Number(event.target.value);
     renderRanking();
@@ -336,7 +430,7 @@ function fillSelects() {
   }
   const minuteSelect = document.getElementById("minute-select");
   for (const seconds of snapshotTimes()) {
-    minuteSelect.append(new Option(formatMinutes(seconds), seconds, false, seconds === state.rankingSeconds));
+    minuteSelect.append(new Option(formatInterval(seconds), seconds, false, seconds === state.rankingSeconds));
   }
 }
 
@@ -350,9 +444,9 @@ async function start() {
     return;
   }
 
-  // Start with the top late-game hero, the top early-game hero and the weakest late-game hero.
-  const byLatePower = [...state.heroes].sort((first, second) => powerAt(second, CHART_END_SECONDS) - powerAt(first, CHART_END_SECONDS));
-  state.pickedHeroes = [...new Set([byLatePower[0], strongestHeroAt(EARLY_GAME_SECONDS), byLatePower.at(-1)])];
+  // Start with the strongest mid-game hero, the strongest early-game hero and the weakest mid-game hero.
+  const midGameRanking = heroesByStrengthAt(MID_INTERVAL_END_SECONDS);
+  state.pickedHeroes = [...new Set([midGameRanking[0], heroesByStrengthAt(EARLY_INTERVAL_END_SECONDS)[0], midGameRanking.at(-1)])];
 
   fillSelects();
   renderFinding();
