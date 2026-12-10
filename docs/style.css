@@ -329,77 +329,6 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-/* Ranking */
-
-.ranking-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: end;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.ranking {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.ranking button {
-  display: grid;
-  grid-template-columns: 9em minmax(0, 1fr) 4.5em;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 34px;
-  padding: 2px 4px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--ink);
-  font: 15px var(--font-body);
-  text-align: left;
-  cursor: pointer;
-}
-
-.ranking button:hover {
-  background: var(--surface);
-}
-
-.ranking button[aria-pressed="true"] {
-  font-weight: 700;
-}
-
-.bar-track {
-  position: relative;
-  height: 12px;
-}
-
-.bar-track::before {
-  /* zero line */
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -4px;
-  bottom: -4px;
-  border-left: 1px solid var(--other-heroes);
-}
-
-.bar {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--other-heroes);
-}
-
-.ranking-value {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* Methodology article */
 
 .article {
@@ -440,13 +369,6 @@ code {
   margin: 4px 0;
 }
 
-@media (max-width: 600px) {
-  .ranking button {
-    grid-template-columns: 7em minmax(0, 1fr) 4em;
-    gap: 8px;
-    font-size: 14px;
-  }
-}
 
 pre {
   overflow-x: auto;

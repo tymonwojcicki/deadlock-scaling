@@ -1,4 +1,4 @@
-// Hero scaling page: loads power_curves.csv and draws the comparison chart and the ranking.
+// Hero scaling page: loads power_curves.csv and draws the comparison chart.
 "use strict";
 
 const CHART_END_SECONDS = 3600; // past 60 minutes some heroes have fewer than 500 matches
@@ -54,7 +54,6 @@ const CHART_MODES = {
 };
 
 const STRENGTH_MODES = new Set(["strength", "adjusted"]);
-const ADJUSTED_MODES = new Set(["adjusted", "adjustedPower"]);
 const SMOOTHING_NOTES = {
   off: "",
   noise: " Smoothed for noise only: each point is pulled toward its neighbours in proportion to its uncertainty, so precise points barely move.",
@@ -70,7 +69,6 @@ const state = {
   chartMode: "adjustedPower",
   smoothing: "noise", // off, noise or readable
   showOtherHeroes: true,
-  rankingSeconds: MID_INTERVAL_END_SECONDS,
 };
 
 // ---------- Data ----------
@@ -157,11 +155,6 @@ function strengthStandardErrorOf(point) {
 
 function adjustedStrengthOf(point) {
   return strengthOf(point) - point.averageStrength;
-}
-
-// The ranking shows win rate adjusted strength while the chart shows an adjusted view, and plain strength otherwise.
-function rankingValueOf(point) {
-  return ADJUSTED_MODES.has(state.chartMode) ? adjustedStrengthOf(point) : strengthOf(point);
 }
 
 // ---------- Smoothing ----------
@@ -268,10 +261,6 @@ function strengthAt(hero, seconds) {
 
 function heroesByStrengthAt(seconds) {
   return [...state.heroes].sort((first, second) => strengthAt(second, seconds) - strengthAt(first, seconds));
-}
-
-function snapshotTimes() {
-  return state.heroes[0].points.map((point) => point.seconds);
 }
 
 // Every match starts at even odds, so the running total starts at zero.
@@ -492,7 +481,6 @@ function togglePickedHero(hero) {
   }
   renderPickedHeroes();
   drawChart();
-  renderRanking();
 }
 
 function renderPickedHeroes() {
@@ -632,66 +620,18 @@ function bindHeroSearch() {
   });
 }
 
-// ---------- Ranking ----------
-
-function renderRanking() {
-  const seconds = state.rankingSeconds;
-  const ranked = [...state.heroes].sort((first, second) => rankingValueOf(pointAt(second, seconds)) - rankingValueOf(pointAt(first, seconds)));
-  const largestMagnitude = Math.max(...ranked.map((hero) => Math.abs(rankingValueOf(pointAt(hero, seconds)))));
-
-  const items = ranked.map((hero) => {
-    const point = pointAt(hero, seconds);
-    const pickIndex = state.pickedHeroes.indexOf(hero);
-    const rankingValue = rankingValueOf(point);
-    const halfWidthPercent = (Math.abs(rankingValue) / largestMagnitude) * 50;
-
-    const bar = document.createElement("span");
-    bar.className = "bar";
-    bar.style.width = `${halfWidthPercent}%`;
-    bar.style.left = rankingValue >= 0 ? "50%" : `${50 - halfWidthPercent}%`;
-    if (pickIndex >= 0) bar.style.background = PICK_COLORS[pickIndex];
-
-    const track = document.createElement("span");
-    track.className = "bar-track";
-    track.append(bar);
-
-    const name = document.createElement("span");
-    name.textContent = hero.name;
-    const value = document.createElement("span");
-    value.className = "ranking-value";
-    value.textContent = formatPoints(rankingValue, 2);
-    value.title = `95% interval ± ${(1.96 * strengthStandardErrorOf(point) * 100).toFixed(2)}, ${point.games.toLocaleString()} matches`;
-
-    const button = document.createElement("button");
-    button.dataset.heroId = hero.id;
-    button.setAttribute("aria-pressed", String(pickIndex >= 0));
-    button.append(name, track, value);
-
-    const item = document.createElement("li");
-    item.append(button);
-    return item;
-  });
-  document.getElementById("ranking").replaceChildren(...items);
-
-  const typicalUncertainty = ranked.map((hero) => 1.96 * strengthStandardErrorOf(pointAt(hero, seconds))).sort((first, second) => first - second)[Math.floor(ranked.length / 2)];
-  document.getElementById("ranking-description").textContent = ADJUSTED_MODES.has(state.chartMode)
-    ? "Win rate adjusted strength in the chosen interval: how much stronger than its own average each hero is, percentage points per minute. Select a hero to add it to the chart."
-    : "Strength in the chosen interval, percentage points per minute. Select a hero to add it to the chart.";
-  document.getElementById("ranking-uncertainty").textContent =
-    `Typical 95% interval at ${formatInterval(seconds)}: ± ${(typicalUncertainty * 100).toFixed(2)}. ` +
-    "Heroes closer together than that are not reliably different. Hover over a value for its interval and match count.";
-}
-
 // ---------- Summary ----------
 
 function renderFinding() {
   const finding = document.getElementById("finding");
   const parts = ["Strongest hero to have on your team, at equal game state: "];
   [EARLY_INTERVAL_END_SECONDS, MID_INTERVAL_END_SECONDS, LATE_INTERVAL_END_SECONDS].forEach((seconds, index) => {
-    const strongest = heroesByStrengthAt(seconds)[0];
+    // The headline uses noise-only smoothing whatever the chart shows, so a display option cannot change it.
+    const noiseSmoothedStrengthAt = (hero) => pointAt(hero, seconds).noiseSmoothedStrength;
+    const strongest = state.heroes.reduce((best, hero) => (noiseSmoothedStrengthAt(hero) > noiseSmoothedStrengthAt(best) ? hero : best));
     const heroName = document.createElement("strong");
     heroName.textContent = strongest.name;
-    parts.push(index === 0 ? "" : ", ", `${formatInterval(seconds)} `, heroName, ` (${formatPoints(strengthAt(strongest, seconds), 2)} per minute)`);
+    parts.push(index === 0 ? "" : ", ", `${formatInterval(seconds)} `, heroName, ` (${formatPoints(noiseSmoothedStrengthAt(strongest), 2)} per minute)`);
   });
   parts.push(".");
   finding.replaceChildren(...parts);
@@ -712,18 +652,12 @@ function bindEvents() {
     if (button) togglePickedHero(heroById(button.dataset.heroId));
   });
 
-  document.getElementById("ranking").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-hero-id]");
-    if (button) togglePickedHero(heroById(button.dataset.heroId));
-  });
-
   bindHeroSearch();
 
   document.getElementById("chart-mode-select").addEventListener("change", (event) => {
     state.chartMode = event.target.value;
     hideTooltip();
     drawChart();
-    renderRanking();
   });
 
   document.getElementById("other-heroes-checkbox").addEventListener("change", (event) => {
@@ -736,24 +670,10 @@ function bindEvents() {
     state.smoothing = event.target.value;
     hideTooltip();
     drawChart();
-    renderRanking();
-    renderFinding();
-  });
-
-  document.getElementById("minute-select").addEventListener("change", (event) => {
-    state.rankingSeconds = Number(event.target.value);
-    renderRanking();
   });
 
   const chartResizeObserver = new ResizeObserver(drawChart);
   chartResizeObserver.observe(chartSvg);
-}
-
-function fillSelects() {
-  const minuteSelect = document.getElementById("minute-select");
-  for (const seconds of snapshotTimes()) {
-    minuteSelect.append(new Option(formatInterval(seconds), seconds, false, seconds === state.rankingSeconds));
-  }
 }
 
 async function start() {
@@ -770,10 +690,8 @@ async function start() {
   const midGameRanking = heroesByStrengthAt(MID_INTERVAL_END_SECONDS);
   state.pickedHeroes = [...new Set([midGameRanking[0], heroesByStrengthAt(EARLY_INTERVAL_END_SECONDS)[0], midGameRanking.at(-1)])];
 
-  fillSelects();
   renderFinding();
   renderPickedHeroes();
-  renderRanking();
   bindEvents();
 }
 
