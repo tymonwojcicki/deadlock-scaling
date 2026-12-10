@@ -434,6 +434,8 @@ function renderPickedHeroes() {
   });
   document.getElementById("picked-heroes").replaceChildren(...chips);
   heroSearchInput.placeholder = state.pickedHeroes.length >= MAX_PICKED_HEROES ? "Swap in a hero" : "Add hero";
+  const otherHeroCount = state.heroes.length - state.pickedHeroes.length;
+  document.getElementById("other-heroes-label").textContent = `Other ${otherHeroCount} heroes in grey`;
 }
 
 function render() {

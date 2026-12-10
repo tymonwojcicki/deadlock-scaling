@@ -291,19 +291,64 @@ p {
   font: 15px var(--font-body);
 }
 
-.checkbox-control {
+/* On/off switch: a checkbox drawn as a sliding track */
+.switch-control {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  min-height: 40px;
   font-size: 15px;
   cursor: pointer;
 }
 
-.checkbox-control input {
+.switch-control input {
+  position: absolute;
+  opacity: 0;
+}
+
+.switch-track {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--rule);
+  box-shadow: inset 0 0 0 1.5px var(--ink-soft);
+  transition: background 150ms;
+}
+
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
   width: 18px;
   height: 18px;
-  margin: 0;
-  accent-color: var(--ink);
+  border-radius: 50%;
+  background: var(--ground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 150ms;
+}
+
+.switch-control input:checked + .switch-track {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+.switch-control input:checked + .switch-track::after {
+  transform: translateX(18px);
+}
+
+.switch-control input:focus-visible + .switch-track {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-track,
+  .switch-track::after {
+    transition: none;
+  }
 }
 
 .axis-title {
