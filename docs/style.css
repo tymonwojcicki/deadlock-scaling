@@ -10,10 +10,17 @@
   --surface: light-dark(#f4f5f7, #1d2026);
   --focus: light-dark(#2a62c9, #5b8fe6);
 
-  /* The scale every chart uses: gold for stronger, slate blue for weaker, a pale neutral for neither. */
-  --stronger: light-dark(#d18a10, #f0a93a);
-  --weaker: light-dark(#3e5daa, #7f9de6);
-  --usual: light-dark(#eef0f3, #262a32);
+  /* Ten hero line colours, in pick order; validated for colour-blind separation in both themes. */
+  --pick-1: light-dark(#257de0, #338ced);
+  --pick-2: light-dark(#f47230, #e76624);
+  --pick-3: light-dark(#00b894, #00a888);
+  --pick-4: light-dark(#f2a600, #d28e05);
+  --pick-5: light-dark(#ee7fac, #e24d8b);
+  --pick-6: light-dark(#008a17, #0aac23);
+  --pick-7: light-dark(#6a4ce2, #9887ef);
+  --pick-8: light-dark(#ec4647, #eb6263);
+  --pick-9: light-dark(#0b8fa6, #22aecd);
+  --pick-10: light-dark(#a8329a, #a3449a);
 
   --font-display: "Josefin Sans", "Futura", "Century Gothic", sans-serif;
   --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
@@ -95,40 +102,68 @@ p {
   color: var(--ink-soft);
 }
 
-/* Front page: header */
+/* Front page */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 .masthead {
-  padding-block: 56px 24px;
+  padding-block: 40px 8px;
 }
 
-.lede {
+.masthead h1 {
   margin: 0;
-  font-size: 19px;
-  color: var(--ink-soft);
 }
 
-/* Front page: the selected hero */
-
-.hero-panel {
-  padding-block: 24px 48px;
-  scroll-margin-top: 16px;
+.compare {
+  padding-block: 16px 40px;
 }
 
-.panel-controls {
+.pick-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px 32px;
+  align-items: center;
+  gap: 8px;
 }
 
-.hero-search label,
-.baseline-toggle legend,
-.sort-control span {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 15px;
-  font-weight: 600;
+.picked-heroes {
+  display: contents;
+}
+
+.picked-hero {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 15px var(--font-body);
+  cursor: pointer;
+}
+
+.picked-hero:hover .remove-mark {
+  color: var(--ink);
+}
+
+.remove-mark {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
 }
 
 .hero-search-field {
@@ -136,14 +171,18 @@ p {
 }
 
 .hero-search input {
-  width: min(320px, 100%);
-  min-height: 48px;
+  width: 9.5em;
+  min-height: 40px;
   padding: 0 14px;
-  border: 1.5px solid var(--ink-soft);
-  border-radius: 10px;
+  border: 1.5px dashed var(--ink-soft);
+  border-radius: 20px;
   background: var(--ground);
   color: var(--ink);
-  font: 17px var(--font-body); /* at least 16px keeps iOS from zooming on focus */
+  font: 16px var(--font-body); /* 16px keeps iOS from zooming on focus */
+}
+
+.hero-search input:focus {
+  border-style: solid;
 }
 
 .hero-search input::placeholder {
@@ -155,7 +194,7 @@ p {
   z-index: 10;
   top: calc(100% + 4px);
   left: 0;
-  width: min(320px, 100%);
+  width: 240px;
   max-height: min(340px, 50vh);
   overflow-y: auto;
   margin: 0;
@@ -176,10 +215,6 @@ p {
   cursor: pointer;
 }
 
-.hero-suggestions [role="option"] strong {
-  font-weight: 700;
-}
-
 .hero-suggestions [role="option"][aria-selected="true"],
 .hero-suggestions [role="option"]:hover {
   background: var(--surface);
@@ -190,19 +225,19 @@ p {
   color: var(--ink-soft);
 }
 
-/* Two-way switch: compare with itself or with the average hero */
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 16px 0 20px;
+}
 
 .baseline-toggle {
   display: inline-flex;
-  flex-wrap: wrap;
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-.baseline-toggle legend {
-  float: left;
-  width: 100%;
 }
 
 .baseline-toggle label {
@@ -217,21 +252,21 @@ p {
 .baseline-toggle span {
   display: inline-flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 18px;
+  min-height: 40px;
+  padding: 0 14px;
   border: 1.5px solid var(--ink-soft);
   background: var(--ground);
-  font-size: 16px;
+  font-size: 15px;
   cursor: pointer;
 }
 
 .baseline-toggle label:first-of-type span {
-  border-radius: 10px 0 0 10px;
+  border-radius: 20px 0 0 20px;
 }
 
 .baseline-toggle label:last-of-type span {
   border-left: 0;
-  border-radius: 0 10px 10px 0;
+  border-radius: 0 20px 20px 0;
 }
 
 .baseline-toggle input:checked + span {
@@ -246,88 +281,53 @@ p {
   outline-offset: 2px;
 }
 
-.baseline-explanation {
-  margin: 10px 0 0;
-  font-size: 15px;
-  color: var(--ink-soft);
-}
-
-.hero-verdict {
-  margin: 36px 0 16px;
-  font-size: clamp(26px, 4.5vw, 36px);
-}
-
-/* Early / mid / late verdicts, coloured like the map */
-
-.phase-verdicts {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 20px;
-}
-
-.phase-row {
-  display: grid;
-  grid-template-columns: 12em repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  align-items: stretch;
-}
-
-.phase-row-title {
-  align-self: center;
-  font-size: 15px;
-  color: var(--ink-soft);
-}
-
-.phase-row.is-current .phase-row-title {
+.select-control select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 20px;
+  background: var(--ground);
   color: var(--ink);
-  font-weight: 600;
+  font: 15px var(--font-body);
 }
 
-.phase-cell {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 12px;
-  border-radius: 8px;
-  line-height: 1.25;
+.checkbox-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  cursor: pointer;
 }
 
-.phase-name {
-  font-size: 14px;
+.checkbox-control input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
 }
 
-.phase-verdict {
-  font-weight: 700;
+.axis-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 
-/* Deep fills are bright in dark mode, so they take dark text there; in light mode only deep blue needs white. */
-.phase-cell.is-deep {
-  color: light-dark(#1c1f26, #0f1115);
-}
-
-.phase-cell.is-deep.is-weaker {
-  color: light-dark(#ffffff, #0f1115);
-}
-
-/* Selected hero's chart */
-
-.detail-chart {
+.chart {
   position: relative;
-  height: clamp(260px, 45vw, 380px);
+  height: clamp(320px, 60vw, 540px);
 }
 
-.detail-chart svg {
+.chart svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
+  touch-action: pan-y;
 }
 
-.detail-chart text {
+.chart text {
   font-family: var(--font-body);
-  paint-order: stroke;
-  stroke: var(--ground);
-  stroke-width: 4px;
 }
 
 .phase-band {
@@ -340,293 +340,97 @@ p {
   fill: var(--ink-soft);
 }
 
-.axis-label {
-  font-size: 14px;
-  fill: var(--ink-soft);
-}
-
 .tick-label {
   font-size: 13px;
   fill: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
 }
 
-.area-stronger {
-  fill: var(--stronger);
-  opacity: 0.55;
+.grid-line {
+  stroke: var(--rule);
 }
 
-.area-weaker {
-  fill: var(--weaker);
-  opacity: 0.5;
+.zero-line {
+  stroke: var(--ink-soft);
+  stroke-width: 1.5;
+}
+
+.other-hero-line {
+  fill: none;
+  stroke: light-dark(#c7ccd3, #3d434d);
+  opacity: 0.6;
 }
 
 .likely-range {
-  fill: var(--ink);
-  opacity: 0.08;
+  opacity: 0.14;
 }
 
-.usual-line {
-  stroke: var(--ink-soft);
-  stroke-width: 1;
-  stroke-dasharray: 4 4;
-}
-
-.hero-line {
+.picked-hero-line {
   fill: none;
-  stroke: var(--ink);
   stroke-width: 2.5;
   stroke-linejoin: round;
 }
 
 .peak-marker {
   fill: var(--ground);
-  stroke: var(--ink);
-  stroke-width: 3;
+  stroke-width: 2.5;
 }
 
-/* Front page: map of all heroes */
-
-.map-section {
-  padding-block: 48px;
-}
-
-.map-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: end;
-  gap: 12px 24px;
-}
-
-.sort-control select {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1.5px solid var(--ink-soft);
-  border-radius: 10px;
-  background: var(--ground);
-  color: var(--ink);
-  font: 16px var(--font-body);
-}
-
-.map-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  max-width: none;
-  margin: 16px 0 20px;
+.line-label {
   font-size: 14px;
-  color: var(--ink-soft);
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: 14px;
-  white-space: nowrap;
-}
-
-.legend-swatch {
-  display: inline-block;
-  width: 18px;
-  height: 12px;
-  border-radius: 3px;
-}
-
-.legend-weaker { background: var(--weaker); }
-.legend-usual { background: var(--usual); }
-.legend-stronger { background: var(--stronger); }
-
-.legend-peak {
-  width: 12px;
-  border-radius: 50%;
-  background: var(--ground);
-  box-shadow: inset 0 0 0 2.5px var(--ink);
-}
-
-/* Name, a strip of the 60 minutes, peak minute: shared by the axis and every row */
-.map-axis,
-.map-row {
-  display: grid;
-  grid-template-columns: 8.5em minmax(0, 1fr) 4.5em;
-  gap: 12px;
-  align-items: center;
-}
-
-.map-axis {
-  margin-bottom: 4px;
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-
-.map-axis-strip {
-  position: relative;
-  height: 36px;
-}
-
-.map-axis-tick {
-  position: absolute;
-  bottom: 0;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-
-.map-axis-tick:first-child {
-  transform: none;
-}
-
-.map-axis-tick:nth-child(4) {
-  /* the last tick sits at the right edge */
-  transform: translateX(-100%);
-}
-
-.map-axis-phase {
-  position: absolute;
-  top: 0;
-  text-align: center;
   font-weight: 600;
-  color: var(--ink);
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 4px;
 }
 
-.map-axis-peak {
-  align-self: end;
-  text-align: right;
+.crosshair {
+  stroke: var(--ink-soft);
+  stroke-dasharray: 3 3;
 }
 
-.scaling-map {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.hovered-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
 }
 
-.map-row {
-  width: 100%;
-  min-height: 30px;
-  padding: 2px 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--ink);
-  font: 16px var(--font-body);
-  text-align: left;
-  cursor: pointer;
-}
-
-.map-row:hover .map-name {
-  text-decoration: underline;
-}
-
-.map-row[aria-pressed="true"] {
-  background: var(--surface);
-  box-shadow: 0 0 0 4px var(--surface);
-}
-
-.map-row[aria-pressed="true"] .map-name {
-  font-weight: 700;
-}
-
-.map-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.tooltip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--ground);
+  box-shadow: 0 6px 20px light-dark(rgb(28 31 38 / 0.12), rgb(0 0 0 / 0.5));
+  font-size: 15px;
   white-space: nowrap;
 }
 
-.map-strip {
-  display: grid;
-  gap: 2px;
-  height: 22px;
+.tooltip-heading {
+  font-weight: 600;
 }
 
-.map-cell {
-  position: relative;
-  border-radius: 2px;
+.tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-/* The peak: a ring in the strongest cell. Sorted by peak, the rings form the map's diagonal. */
-.map-cell.is-peak::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--ground);
-  box-shadow: inset 0 0 0 2.5px var(--ink);
-  transform: translate(-50%, -50%);
-}
-
-.map-peak {
-  text-align: right;
-  font-size: 15px;
+.tooltip-row b {
+  margin-left: auto;
+  padding-left: 16px;
   font-variant-numeric: tabular-nums;
+}
+
+.load-error {
   color: var(--ink-soft);
-}
-
-/* Front page: how to read this */
-
-.reading {
-  padding-block: 40px 48px;
-  border-top: 1px solid var(--rule);
-}
-
-.reading ul {
-  max-width: 68ch;
-  padding-left: 1.2em;
-}
-
-.reading li + li {
-  margin-top: 10px;
 }
 
 @media (max-width: 640px) {
   .masthead {
-    padding-block: 28px 8px;
-  }
-
-  .lede {
-    font-size: 17px;
-  }
-
-  .hero-verdict {
-    margin-top: 24px;
-  }
-
-  .phase-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .phase-row-title {
-    grid-column: 1 / -1;
-  }
-
-  .phase-cell {
-    padding: 6px 8px;
-  }
-
-  .phase-verdict {
-    font-size: 15px;
-  }
-
-  .map-axis,
-  .map-row {
-    grid-template-columns: 6.2em minmax(0, 1fr) 3.2em;
-    gap: 8px;
-  }
-
-  .map-row {
-    font-size: 14px;
-  }
-
-  .map-peak {
-    font-size: 13px;
-  }
-
-  .map-cell.is-peak::after {
-    width: 8px;
-    height: 8px;
-    box-shadow: inset 0 0 0 2px var(--ink);
+    padding-block: 24px 0;
   }
 }
 

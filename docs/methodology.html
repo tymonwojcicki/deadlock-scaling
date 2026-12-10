@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <main class="page">
@@ -110,11 +110,14 @@
         during that period; a falling section means it gains less.
       </p>
       <p>
-        The page's main view and ranking show that slope directly, as strength: a hero's interval average divided by
-        the interval's length in minutes. Strength answers which hero you want on your team during a given part of the
-        match, at equal game state. The running total also includes how far ahead or behind the hero's team already is,
-        so a hero that is weak early can rank low on the running total at minute 40 while being strong at minute 40.
-        Each interval's strength uses only the matches still running then, so late intervals describe long matches.
+        The front page plots that slope directly, as strength: each interval's average change divided by the
+        interval's length in minutes, so higher means the hero's team gains win chance faster than average during
+        those minutes, at equal game state. "Vs. itself" subtracts the hero's own average strength over the first
+        60 minutes, which removes its overall win rate and leaves only when it peaks. "Smooth" lines use a weighted
+        Whittaker smoother tuned to about four effective parameters per hero, which flattens short spikes;
+        "Detailed" smooths only as far as the sampling noise justifies (chosen by the unbiased risk estimate);
+        "Raw data" is unsmoothed. Each interval uses only the matches still running then, so late intervals
+        describe long matches.
       </p>
 
       <h2>Uncertainty</h2>
