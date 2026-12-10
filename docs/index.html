@@ -3,36 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Machine learning Deadlock hero scaling</title>
+  <title>When is each Deadlock hero at its strongest?</title>
+  <meta name="description" content="Early, mid or late game: when every Deadlock hero peaks, from 500,960 matches on the current patch.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
-  <header class="site-header page">
-    <h1>Machine learning Deadlock hero scaling</h1>
-    <p class="description">
-      Power curves for every Deadlock hero, based on 500,960 matches played since the 26 November 2026 patch.
-      A model predicts each team's chance to win from the game state, without knowing the heroes.
-      A hero's strength at a given minute is how much faster its team's chance to win rises than an average hero's team's,
-      at equal game state: who you want on your team at that point of the match.
-    </p>
-    <p class="finding" id="finding">Loading the curves…</p>
-    <p class="disclosure">
-      Vibecoded with Claude. Claude wrote all of the code; I designed the analysis and checked the results.
+  <header class="masthead page">
+    <h1>When is each Deadlock hero at its strongest?</h1>
+    <p class="lede">
+      From 500,960 matches since the 26 November 2026 patch. Search for a hero, or pick one from the map of all heroes below.
     </p>
   </header>
 
   <main>
-    <section class="section page" aria-labelledby="compare-title">
-      <h2 id="compare-title">Compare heroes</h2>
-      <p class="small">Up to three heroes. Faint lines are the other heroes. Hover over the chart to see values.</p>
-
-      <div class="picker">
-        <div id="picked-heroes" class="picked-heroes"></div>
+    <section class="hero-panel page" id="hero-panel" aria-labelledby="hero-verdict">
+      <div class="panel-controls">
         <div class="hero-search">
-          <label for="hero-search-input" class="small">Add a hero</label>
+          <label for="hero-search-input">Find a hero</label>
           <div class="hero-search-field">
             <input id="hero-search-input" type="text" role="combobox" placeholder="Type a name"
                    aria-autocomplete="list" aria-expanded="false" aria-controls="hero-suggestions"
@@ -40,55 +30,77 @@
             <ul id="hero-suggestions" class="hero-suggestions" role="listbox" aria-label="Matching heroes" hidden></ul>
           </div>
         </div>
-      </div>
 
-      <div class="chart-controls">
-        <label>
-          <span class="small">Show</span>
-          <select id="chart-mode-select">
-            <option value="adjustedPower" selected>Running total, win rate adjusted</option>
-            <option value="power">Running total</option>
-            <option value="strength">Strength per minute</option>
-            <option value="adjusted">Strength, win rate adjusted</option>
-          </select>
-        </label>
-        <label>
-          <span class="small">Smoothing</span>
-          <select id="smoothing-select" title="Applies to the strength views">
-            <option value="off">Off</option>
-            <option value="noise" selected>Noise only</option>
-            <option value="readable">Heavy, for readability</option>
-          </select>
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="other-heroes-checkbox" checked>
-          <span class="small">Other heroes</span>
-        </label>
+        <fieldset class="baseline-toggle">
+          <legend>Compare each hero with</legend>
+          <label><input type="radio" name="baseline" value="self" checked><span>Itself</span></label>
+          <label><input type="radio" name="baseline" value="field"><span>The average hero</span></label>
+        </fieldset>
       </div>
+      <p class="baseline-explanation" id="baseline-explanation"></p>
 
-      <div class="chart" id="chart">
-        <svg id="chart-svg" role="img" aria-label="Power curves of the selected heroes over game time"></svg>
-        <div class="tooltip" id="tooltip" hidden></div>
+      <h2 class="hero-verdict" id="hero-verdict" aria-live="polite">Loading heroes…</h2>
+      <div class="phase-verdicts" id="phase-verdicts"></div>
+
+      <div class="detail-chart">
+        <svg id="detail-chart" role="img" aria-label="The selected hero's strength over the first 60 minutes"></svg>
       </div>
-      <p class="small" id="chart-caption"></p>
     </section>
 
-    <section class="section page" aria-labelledby="method-title">
-      <h2 id="method-title">Methodology</h2>
-      <p>Data, model, how the curves are calculated, how to read them, and limitations.</p>
-      <p><a href="methodology.html">Full methodology</a></p>
+    <section class="map-section page" aria-labelledby="map-title">
+      <div class="map-header">
+        <h2 id="map-title">All heroes</h2>
+        <label class="sort-control">
+          <span>Sort by</span>
+          <select id="sort-select">
+            <option value="peak" selected>When they peak</option>
+            <option value="Early">Strongest early</option>
+            <option value="Mid">Strongest mid game</option>
+            <option value="Late">Strongest late</option>
+            <option value="name">Name</option>
+          </select>
+        </label>
+      </div>
+      <p class="map-legend" id="map-legend">
+        <span class="legend-item"><span class="legend-swatch legend-weaker"></span><span id="legend-weaker">Weaker than usual</span></span>
+        <span class="legend-item"><span class="legend-swatch legend-usual"></span><span id="legend-usual">As usual</span></span>
+        <span class="legend-item"><span class="legend-swatch legend-stronger"></span><span id="legend-stronger">Stronger than usual</span></span>
+        <span class="legend-item"><span class="legend-swatch legend-peak"></span><span>Peak</span></span>
+      </p>
+      <div class="map-axis" id="map-axis" aria-hidden="true"></div>
+      <ol class="scaling-map" id="scaling-map"></ol>
+    </section>
+
+    <section class="reading page" aria-labelledby="reading-title">
+      <h2 id="reading-title">How to read this</h2>
+      <ul>
+        <li>
+          Strength is how much a hero pushes its team toward winning during that part of the match, with both teams
+          equal in souls, kills and objectives. It comes from what happened in real matches, not from hero stats.
+        </li>
+        <li>
+          <strong>Compared with itself</strong> shows when a hero peaks, whether it is strong or weak overall.
+          <strong>Compared with the average hero</strong> shows whether it is a good pick at that point of the match.
+        </li>
+        <li>
+          Matches past 45 minutes are rare, so the late game is less certain. The light shading around a hero's line
+          shows the likely range.
+        </li>
+        <li>All ranks are combined, and the player is counted with the hero: if a hero is mostly played by weaker players, it looks weaker.</li>
+      </ul>
+      <p><a href="methodology.html">How it's calculated</a></p>
     </section>
   </main>
 
   <footer class="site-footer page">
-    <p class="small">
+    <p>
       Match data: <a href="https://deadlock-api.com">deadlock-api.com</a>.
       Data: <a href="power_curves.csv">power_curves.csv</a>.
       Code: <a href="https://github.com/tymonwojcicki/deadlock-scaling">GitHub</a>.
     </p>
-    <p class="small">Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
+    <p>Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
   </footer>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
