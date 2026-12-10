@@ -12,8 +12,8 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 // Strength answers "who do I want on my team during these minutes"; power is the running total of strength.
 const CHART_MODES = {
   strength: {
-    valueOf: (point) => point.strength,
-    standardErrorOf: (point) => point.strengthStandardError,
+    valueOf: (point) => strengthOf(point),
+    standardErrorOf: (point) => strengthStandardErrorOf(point),
     // plotted at the middle of the interval it describes
     secondsOf: (point) => (point.intervalStartSeconds + point.seconds) / 2,
     format: (fraction) => formatPoints(fraction, 2),
@@ -22,9 +22,9 @@ const CHART_MODES = {
       "in percentage points per minute, at equal game state. Shaded bands: 95% intervals.",
   },
   adjusted: {
-    valueOf: (point) => point.adjustedStrength,
+    valueOf: (point) => adjustedStrengthOf(point),
     // ignores the small uncertainty of the hero's own average
-    standardErrorOf: (point) => point.strengthStandardError,
+    standardErrorOf: (point) => strengthStandardErrorOf(point),
     secondsOf: (point) => (point.intervalStartSeconds + point.seconds) / 2,
     format: (fraction) => formatPoints(fraction, 2),
     caption:
@@ -41,12 +41,28 @@ const CHART_MODES = {
       "Running total: change in the team's chance to win since the start of the match, in percentage points. " +
       "Shaded bands: 95% intervals.",
   },
+  adjustedPower: {
+    valueOf: (point) => point.adjustedPower,
+    // ignores the small uncertainty of the hero's own average
+    standardErrorOf: (point) => point.standardError,
+    secondsOf: (point) => point.seconds,
+    format: (fraction) => formatPoints(fraction, 1),
+    caption:
+      "Running total, win rate adjusted: the running total minus the hero's own average strength times the minutes elapsed, " +
+      "in percentage points. Rising sections are where the hero is stronger than it usually is. Shaded bands: 95% intervals.",
+  },
 };
+
+const STRENGTH_MODES = new Set(["strength", "adjusted"]);
+const ADJUSTED_MODES = new Set(["adjusted", "adjustedPower"]);
+const SMOOTHING_NOTE =
+  " Smoothed: each point is pulled toward its neighbours in proportion to its uncertainty, so precise points barely move.";
 
 const state = {
   heroes: [],
   pickedHeroes: [],
   chartMode: "strength",
+  isSmoothed: true,
   rankingSeconds: MID_INTERVAL_END_SECONDS,
 };
 
@@ -80,8 +96,9 @@ function parseCurves(csvText) {
   for (const hero of heroes) {
     hero.points.sort((first, second) => first.seconds - second.seconds);
     addIntervalStrength(hero.points);
-    addWinRateAdjustedStrength(hero.points);
+    addWinRateAdjustment(hero.points);
   }
+  addSmoothedStrength(heroes);
   return heroes;
 }
 
@@ -102,16 +119,115 @@ function addIntervalStrength(points) {
 }
 
 // Removes the hero's overall win rate: its total change over all minutes played, spread evenly over those minutes.
-function addWinRateAdjustedStrength(points) {
+function addWinRateAdjustment(points) {
   const totalChange = points.reduce((sum, point) => sum + point.games * point.averageChange, 0);
   const totalMinutesPlayed = points.reduce((sum, point) => sum + point.games * (point.seconds - point.intervalStartSeconds) / 60, 0);
   const averageStrength = totalChange / totalMinutesPlayed;
-  for (const point of points) point.adjustedStrength = point.strength - averageStrength;
+  for (const point of points) {
+    point.averageStrength = averageStrength;
+    point.adjustedPower = point.power - averageStrength * (point.seconds / 60);
+  }
 }
 
-// The ranking follows the chart when it shows win rate adjusted strength, and shows plain strength otherwise.
+function strengthOf(point) {
+  return state.isSmoothed ? point.smoothedStrength : point.strength;
+}
+
+function strengthStandardErrorOf(point) {
+  return state.isSmoothed ? point.smoothedStrengthStandardError : point.strengthStandardError;
+}
+
+function adjustedStrengthOf(point) {
+  return strengthOf(point) - point.averageStrength;
+}
+
+// The ranking shows win rate adjusted strength while the chart shows an adjusted view, and plain strength otherwise.
 function rankingValueOf(point) {
-  return state.chartMode === "adjusted" ? point.adjustedStrength : point.strength;
+  return ADJUSTED_MODES.has(state.chartMode) ? adjustedStrengthOf(point) : strengthOf(point);
+}
+
+// ---------- Smoothing ----------
+// Weighted Whittaker smoother: minimizes sum((raw - smooth)^2 / standardError^2) + penalty * sum(curvature^2).
+// Precise points stay close to their raw value; noisy late points are pulled toward their neighbours.
+// One penalty for all heroes, chosen by the unbiased risk estimate (UBRE / Mallows' Cp), which uses the known standard
+// errors; generalized cross-validation is degenerate here because a curve with 14 points can be fit exactly.
+// So no smoothing width is hand-picked: the curves are smoothed only as far as their sampling noise justifies.
+
+const SMOOTHING_PENALTY_CANDIDATES = Array.from({ length: 49 }, (_, index) => 10 ** (index / 4)); // 1 to 1e12
+const SMALLEST_STANDARD_ERROR = 1e-6; // guards against a zero variance difference
+
+function invertMatrix(matrix) {
+  const size = matrix.length;
+  const augmented = matrix.map((row, rowIndex) => [...row, ...Array.from({ length: size }, (_, column) => (column === rowIndex ? 1 : 0))]);
+  for (let pivotIndex = 0; pivotIndex < size; pivotIndex += 1) {
+    let bestRow = pivotIndex;
+    for (let row = pivotIndex + 1; row < size; row += 1) {
+      if (Math.abs(augmented[row][pivotIndex]) > Math.abs(augmented[bestRow][pivotIndex])) bestRow = row;
+    }
+    [augmented[pivotIndex], augmented[bestRow]] = [augmented[bestRow], augmented[pivotIndex]];
+    const pivot = augmented[pivotIndex][pivotIndex];
+    for (let column = 0; column < 2 * size; column += 1) augmented[pivotIndex][column] /= pivot;
+    for (let row = 0; row < size; row += 1) {
+      if (row === pivotIndex) continue;
+      const factor = augmented[row][pivotIndex];
+      if (factor === 0) continue;
+      for (let column = 0; column < 2 * size; column += 1) augmented[row][column] -= factor * augmented[pivotIndex][column];
+    }
+  }
+  return augmented.map((row) => row.slice(size));
+}
+
+// Curvature penalty for unevenly spaced points: (D^T D) where each row of D is a second divided difference.
+function curvaturePenaltyMatrix(positions) {
+  const size = positions.length;
+  const penalty = Array.from({ length: size }, () => new Array(size).fill(0));
+  for (let middle = 1; middle < size - 1; middle += 1) {
+    const leftGap = positions[middle] - positions[middle - 1];
+    const rightGap = positions[middle + 1] - positions[middle];
+    const scale = 2 / (leftGap + rightGap);
+    const coefficients = new Map([
+      [middle - 1, scale / leftGap],
+      [middle, -scale * (1 / leftGap + 1 / rightGap)],
+      [middle + 1, scale / rightGap],
+    ]);
+    for (const [firstIndex, firstCoefficient] of coefficients) {
+      for (const [secondIndex, secondCoefficient] of coefficients) penalty[firstIndex][secondIndex] += firstCoefficient * secondCoefficient;
+    }
+  }
+  return penalty;
+}
+
+function smoothCurve(rawValues, standardErrors, curvaturePenalty, penaltyWeight) {
+  const size = rawValues.length;
+  const weights = standardErrors.map((standardError) => 1 / Math.max(standardError, SMALLEST_STANDARD_ERROR) ** 2);
+  const system = curvaturePenalty.map((row, rowIndex) => row.map((value, column) => penaltyWeight * value + (rowIndex === column ? weights[rowIndex] : 0)));
+  const systemInverse = invertMatrix(system);
+  const smoothedValues = systemInverse.map((row) => row.reduce((sum, value, column) => sum + value * weights[column] * rawValues[column], 0));
+  // Var(smooth) = M^-1 W M^-1 for M = W + penalty, because the raw values have variance W^-1.
+  const smoothedStandardErrors = systemInverse.map((row) => Math.sqrt(row.reduce((sum, value, column) => sum + value * value * weights[column], 0)));
+  const effectiveParameterCount = systemInverse.reduce((sum, row, index) => sum + row[index] * weights[index], 0);
+  const weightedResidualSum = rawValues.reduce((sum, value, index) => sum + weights[index] * (value - smoothedValues[index]) ** 2, 0);
+  const unbiasedRiskEstimate = weightedResidualSum - size + 2 * effectiveParameterCount;
+  return { smoothedValues, smoothedStandardErrors, unbiasedRiskEstimate };
+}
+
+function addSmoothedStrength(heroes) {
+  const positions = heroes[0].points.map((point) => (point.intervalStartSeconds + point.seconds) / 120);
+  const curvaturePenalty = curvaturePenaltyMatrix(positions);
+  const smoothHero = (hero, penaltyWeight) => smoothCurve(
+    hero.points.map((point) => point.strength), hero.points.map((point) => point.strengthStandardError), curvaturePenalty, penaltyWeight);
+
+  const totalScore = (penaltyWeight) => heroes.reduce((sum, hero) => sum + smoothHero(hero, penaltyWeight).unbiasedRiskEstimate, 0);
+  const bestPenaltyWeight = SMOOTHING_PENALTY_CANDIDATES.reduce((best, candidate) => (totalScore(candidate) < totalScore(best) ? candidate : best));
+
+  for (const hero of heroes) {
+    const { smoothedValues, smoothedStandardErrors } = smoothHero(hero, bestPenaltyWeight);
+    hero.points.forEach((point, index) => {
+      point.smoothedStrength = smoothedValues[index];
+      point.smoothedStrengthStandardError = smoothedStandardErrors[index];
+    });
+  }
+  console.info(`smoothing penalty chosen by unbiased risk estimate: ${bestPenaltyWeight.toExponential(1)}`);
 }
 
 function pointAt(hero, seconds) {
@@ -119,7 +235,8 @@ function pointAt(hero, seconds) {
 }
 
 function strengthAt(hero, seconds) {
-  return pointAt(hero, seconds)?.strength ?? NaN;
+  const point = pointAt(hero, seconds);
+  return point ? strengthOf(point) : NaN;
 }
 
 function heroesByStrengthAt(seconds) {
@@ -132,8 +249,8 @@ function snapshotTimes() {
 
 // Every match starts at even odds, so the running total starts at zero.
 function chartPoints(hero) {
-  if (state.chartMode !== "power") return hero.points;
-  return [{ seconds: 0, power: 0, standardError: 0 }, ...hero.points];
+  if (STRENGTH_MODES.has(state.chartMode)) return hero.points;
+  return [{ seconds: 0, power: 0, adjustedPower: 0, standardError: 0 }, ...hero.points];
 }
 
 // ---------- Formatting ----------
@@ -251,7 +368,8 @@ function drawChart() {
     svgElement("line", { id: "crosshair", y1: margin.top, y2: height - margin.bottom, stroke: "var(--ink-soft)", "stroke-dasharray": "3 3", visibility: "hidden" }),
     svgElement("path", { id: "hovered-line", fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, visibility: "hidden" }),
   );
-  document.getElementById("chart-caption").textContent = mode.caption;
+  document.getElementById("chart-caption").textContent =
+    mode.caption + (state.isSmoothed && STRENGTH_MODES.has(state.chartMode) ? SMOOTHING_NOTE : "");
 }
 
 function tooltipRow(hero, color, point) {
@@ -299,7 +417,7 @@ function showTooltip(event) {
 
   const referencePoint = referencePoints[pointIndex];
   const heading = document.createElement("div");
-  heading.textContent = state.chartMode === "strength" ? formatInterval(referencePoint.seconds) : formatMinutes(referencePoint.seconds);
+  heading.textContent = STRENGTH_MODES.has(state.chartMode) ? formatInterval(referencePoint.seconds) : formatMinutes(referencePoint.seconds);
   heading.style.fontWeight = "600";
   const rows = state.pickedHeroes.map((hero, index) => tooltipRow(hero, PICK_COLORS[index], pointOf(hero)));
   if (!nearestIsPicked) rows.push(tooltipRow(nearestHero, "var(--ink)", pointOf(nearestHero)));
@@ -374,7 +492,7 @@ function renderRanking() {
     const value = document.createElement("span");
     value.className = "ranking-value";
     value.textContent = formatPoints(rankingValue, 2);
-    value.title = `95% interval ± ${(1.96 * point.strengthStandardError * 100).toFixed(2)}, ${point.games.toLocaleString()} matches`;
+    value.title = `95% interval ± ${(1.96 * strengthStandardErrorOf(point) * 100).toFixed(2)}, ${point.games.toLocaleString()} matches`;
 
     const button = document.createElement("button");
     button.dataset.heroId = hero.id;
@@ -387,8 +505,8 @@ function renderRanking() {
   });
   document.getElementById("ranking").replaceChildren(...items);
 
-  const typicalUncertainty = ranked.map((hero) => 1.96 * pointAt(hero, seconds).strengthStandardError).sort((first, second) => first - second)[Math.floor(ranked.length / 2)];
-  document.getElementById("ranking-description").textContent = state.chartMode === "adjusted"
+  const typicalUncertainty = ranked.map((hero) => 1.96 * strengthStandardErrorOf(pointAt(hero, seconds))).sort((first, second) => first - second)[Math.floor(ranked.length / 2)];
+  document.getElementById("ranking-description").textContent = ADJUSTED_MODES.has(state.chartMode)
     ? "Win rate adjusted strength in the chosen interval: how much stronger than its own average each hero is, percentage points per minute. Select a hero to add it to the chart."
     : "Strength in the chosen interval, percentage points per minute. Select a hero to add it to the chart.";
   document.getElementById("ranking-uncertainty").textContent =
@@ -442,6 +560,14 @@ function bindEvents() {
     hideTooltip();
     drawChart();
     renderRanking();
+  });
+
+  document.getElementById("smoothing-checkbox").addEventListener("change", (event) => {
+    state.isSmoothed = event.target.checked;
+    hideTooltip();
+    drawChart();
+    renderRanking();
+    renderFinding();
   });
 
   document.getElementById("minute-select").addEventListener("change", (event) => {

@@ -41,9 +41,14 @@
           <span class="small">Show</span>
           <select id="chart-mode-select">
             <option value="strength" selected>Strength per minute</option>
-            <option value="adjusted">Win rate adjusted</option>
+            <option value="adjusted">Strength, win rate adjusted</option>
             <option value="power">Running total</option>
+            <option value="adjustedPower">Running total, win rate adjusted</option>
           </select>
+        </label>
+        <label>
+          <input type="checkbox" id="smoothing-checkbox" checked>
+          <span class="small">Smooth</span>
         </label>
       </div>
 
@@ -85,6 +90,6 @@
     <p class="small">Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
   </footer>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
