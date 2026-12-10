@@ -175,7 +175,110 @@ select {
   font: 16px var(--font-body);
 }
 
+/* Hero search: a text input with a suggestion list */
+
+.hero-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hero-search-field {
+  position: relative;
+}
+
+.hero-search input {
+  width: 12em;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--other-heroes);
+  border-radius: 8px;
+  background: var(--ground);
+  color: var(--ink);
+  font: 16px var(--font-body); /* 16px keeps iOS from zooming on focus */
+}
+
+.hero-search input::placeholder {
+  color: var(--ink-soft);
+}
+
+.hero-suggestions {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--ground);
+  box-shadow: 0 8px 24px light-dark(rgb(28 31 38 / 0.12), rgb(0 0 0 / 0.5));
+}
+
+.hero-suggestions [role="option"] {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hero-suggestions [role="option"] strong {
+  font-weight: 700;
+  color: var(--sapphire);
+}
+
+.hero-suggestions [role="option"][aria-selected="true"],
+.hero-suggestions [role="option"]:hover {
+  background: var(--surface);
+}
+
+.no-suggestions {
+  padding: 8px 10px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* Chart controls */
+
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 0 0 16px;
+}
+
+.chart-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-controls select:disabled {
+  opacity: 0.45;
+}
+
+.checkbox-label input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--sapphire);
+}
+
 /* Main chart */
+
+.other-hero-line {
+  fill: none;
+  stroke: var(--other-heroes);
+  opacity: 0.55;
+}
 
 .chart {
   position: relative;

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header class="site-header page">
@@ -27,28 +27,42 @@
   <main>
     <section class="section page" aria-labelledby="compare-title">
       <h2 id="compare-title">Compare heroes</h2>
-      <p class="small">Up to three heroes. Grey lines are the other heroes. Hover over the chart to see values.</p>
+      <p class="small">Up to three heroes. Faint lines are the other heroes. Hover over the chart to see values.</p>
 
       <div class="picker">
         <div id="picked-heroes" class="picked-heroes"></div>
-        <label>
-          <span class="small">Add a hero</span>
-          <select id="hero-select">
-            <option value="">Choose a hero</option>
-          </select>
-        </label>
+        <div class="hero-search">
+          <label for="hero-search-input" class="small">Add a hero</label>
+          <div class="hero-search-field">
+            <input id="hero-search-input" type="text" role="combobox" placeholder="Type a name"
+                   aria-autocomplete="list" aria-expanded="false" aria-controls="hero-suggestions"
+                   autocomplete="off" autocapitalize="words" spellcheck="false">
+            <ul id="hero-suggestions" class="hero-suggestions" role="listbox" aria-label="Matching heroes" hidden></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-controls">
         <label>
           <span class="small">Show</span>
           <select id="chart-mode-select">
-            <option value="strength" selected>Strength per minute</option>
-            <option value="adjusted">Strength, win rate adjusted</option>
+            <option value="adjustedPower" selected>Running total, win rate adjusted</option>
             <option value="power">Running total</option>
-            <option value="adjustedPower">Running total, win rate adjusted</option>
+            <option value="strength">Strength per minute</option>
+            <option value="adjusted">Strength, win rate adjusted</option>
           </select>
         </label>
         <label>
-          <input type="checkbox" id="smoothing-checkbox" checked>
-          <span class="small">Smooth</span>
+          <span class="small">Smoothing</span>
+          <select id="smoothing-select" title="Applies to the strength views">
+            <option value="off">Off</option>
+            <option value="noise" selected>Noise only</option>
+            <option value="readable">Heavy, for readability</option>
+          </select>
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="other-heroes-checkbox" checked>
+          <span class="small">Other heroes</span>
         </label>
       </div>
 
@@ -90,6 +104,6 @@
     <p class="small">Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
   </footer>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

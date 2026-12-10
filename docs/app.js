@@ -55,14 +55,21 @@ const CHART_MODES = {
 
 const STRENGTH_MODES = new Set(["strength", "adjusted"]);
 const ADJUSTED_MODES = new Set(["adjusted", "adjustedPower"]);
-const SMOOTHING_NOTE =
-  " Smoothed: each point is pulled toward its neighbours in proportion to its uncertainty, so precise points barely move.";
+const SMOOTHING_NOTES = {
+  off: "",
+  noise: " Smoothed for noise only: each point is pulled toward its neighbours in proportion to its uncertainty, so precise points barely move.",
+  readable: " Heavily smoothed for readability: each curve is reduced to about four degrees of freedom, so short power spikes are flattened.",
+};
+// "Heavy" smoothing keeps about this many effective parameters per curve: enough for a rise and a fall, no zigzag.
+const READABLE_EFFECTIVE_PARAMETER_COUNT = 4;
+const MAX_SUGGESTIONS = 8;
 
 const state = {
   heroes: [],
   pickedHeroes: [],
-  chartMode: "strength",
-  isSmoothed: true,
+  chartMode: "adjustedPower",
+  smoothing: "noise", // off, noise or readable
+  showOtherHeroes: true,
   rankingSeconds: MID_INTERVAL_END_SECONDS,
 };
 
@@ -130,11 +137,15 @@ function addWinRateAdjustment(points) {
 }
 
 function strengthOf(point) {
-  return state.isSmoothed ? point.smoothedStrength : point.strength;
+  if (state.smoothing === "noise") return point.noiseSmoothedStrength;
+  if (state.smoothing === "readable") return point.readableStrength;
+  return point.strength;
 }
 
 function strengthStandardErrorOf(point) {
-  return state.isSmoothed ? point.smoothedStrengthStandardError : point.strengthStandardError;
+  if (state.smoothing === "noise") return point.noiseSmoothedStrengthStandardError;
+  if (state.smoothing === "readable") return point.readableStrengthStandardError;
+  return point.strengthStandardError;
 }
 
 function adjustedStrengthOf(point) {
@@ -153,7 +164,7 @@ function rankingValueOf(point) {
 // errors; generalized cross-validation is degenerate here because a curve with 14 points can be fit exactly.
 // So no smoothing width is hand-picked: the curves are smoothed only as far as their sampling noise justifies.
 
-const SMOOTHING_PENALTY_CANDIDATES = Array.from({ length: 49 }, (_, index) => 10 ** (index / 4)); // 1 to 1e12
+const SMOOTHING_PENALTY_CANDIDATES = Array.from({ length: 57 }, (_, index) => 10 ** (index / 4)); // 1 to 1e14
 const SMALLEST_STANDARD_ERROR = 1e-6; // guards against a zero variance difference
 
 function invertMatrix(matrix) {
@@ -208,7 +219,7 @@ function smoothCurve(rawValues, standardErrors, curvaturePenalty, penaltyWeight)
   const effectiveParameterCount = systemInverse.reduce((sum, row, index) => sum + row[index] * weights[index], 0);
   const weightedResidualSum = rawValues.reduce((sum, value, index) => sum + weights[index] * (value - smoothedValues[index]) ** 2, 0);
   const unbiasedRiskEstimate = weightedResidualSum - size + 2 * effectiveParameterCount;
-  return { smoothedValues, smoothedStandardErrors, unbiasedRiskEstimate };
+  return { smoothedValues, smoothedStandardErrors, unbiasedRiskEstimate, effectiveParameterCount };
 }
 
 function addSmoothedStrength(heroes) {
@@ -217,17 +228,26 @@ function addSmoothedStrength(heroes) {
   const smoothHero = (hero, penaltyWeight) => smoothCurve(
     hero.points.map((point) => point.strength), hero.points.map((point) => point.strengthStandardError), curvaturePenalty, penaltyWeight);
 
-  const totalScore = (penaltyWeight) => heroes.reduce((sum, hero) => sum + smoothHero(hero, penaltyWeight).unbiasedRiskEstimate, 0);
-  const bestPenaltyWeight = SMOOTHING_PENALTY_CANDIDATES.reduce((best, candidate) => (totalScore(candidate) < totalScore(best) ? candidate : best));
+  const fits = SMOOTHING_PENALTY_CANDIDATES.map((penaltyWeight) => ({
+    penaltyWeight,
+    heroFits: heroes.map((hero) => smoothHero(hero, penaltyWeight)),
+  }));
+  const totalRisk = (fit) => fit.heroFits.reduce((sum, heroFit) => sum + heroFit.unbiasedRiskEstimate, 0);
+  const readabilityGap = (fit) =>
+    Math.abs(fit.heroFits.reduce((sum, heroFit) => sum + heroFit.effectiveParameterCount, 0) / heroes.length - READABLE_EFFECTIVE_PARAMETER_COUNT);
+  const noiseFit = fits.reduce((best, fit) => (totalRisk(fit) < totalRisk(best) ? fit : best));
+  const readableFit = fits.reduce((best, fit) => (readabilityGap(fit) < readabilityGap(best) ? fit : best));
 
-  for (const hero of heroes) {
-    const { smoothedValues, smoothedStandardErrors } = smoothHero(hero, bestPenaltyWeight);
+  heroes.forEach((hero, heroIndex) => {
     hero.points.forEach((point, index) => {
-      point.smoothedStrength = smoothedValues[index];
-      point.smoothedStrengthStandardError = smoothedStandardErrors[index];
+      point.noiseSmoothedStrength = noiseFit.heroFits[heroIndex].smoothedValues[index];
+      point.noiseSmoothedStrengthStandardError = noiseFit.heroFits[heroIndex].smoothedStandardErrors[index];
+      point.readableStrength = readableFit.heroFits[heroIndex].smoothedValues[index];
+      point.readableStrengthStandardError = readableFit.heroFits[heroIndex].smoothedStandardErrors[index];
     });
-  }
-  console.info(`smoothing penalty chosen by unbiased risk estimate: ${bestPenaltyWeight.toExponential(1)}`);
+  });
+  console.info(
+    `smoothing penalties: noise ${noiseFit.penaltyWeight.toExponential(1)}, readable ${readableFit.penaltyWeight.toExponential(1)}`);
 }
 
 function pointAt(hero, seconds) {
@@ -312,7 +332,9 @@ function drawChart() {
   const isNarrow = width < 520;
   const margin = { top: 12, right: isNarrow ? 12 : 120, bottom: 32, left: 52 };
 
-  const allValues = state.heroes.flatMap((hero) => chartPoints(hero).map(mode.valueOf));
+  // Scale to the drawn lines, so hiding the other heroes zooms in on the picked ones.
+  const scaledHeroes = visibleHeroes().length > 0 ? visibleHeroes() : state.heroes;
+  const allValues = scaledHeroes.flatMap((hero) => chartPoints(hero).map(mode.valueOf));
   const padding = (Math.max(...allValues) - Math.min(...allValues)) * 0.05;
   const lowest = Math.min(...allValues) - padding;
   const highest = Math.max(...allValues) + padding;
@@ -342,9 +364,9 @@ function drawChart() {
     chartSvg.append(svgElement("text", { x: scaleX(seconds), y: height - 8, "text-anchor": "middle" }, formatMinutes(seconds)));
   }
 
-  for (const hero of state.heroes) {
+  for (const hero of visibleHeroes()) {
     if (state.pickedHeroes.includes(hero)) continue;
-    chartSvg.append(svgElement("path", { d: linePath(chartPoints(hero), scaleX, scaleY, mode.valueOf), fill: "none", stroke: "var(--other-heroes)" }));
+    chartSvg.append(svgElement("path", { d: linePath(chartPoints(hero), scaleX, scaleY, mode.valueOf), class: "other-hero-line" }));
   }
 
   state.pickedHeroes.forEach((hero, index) => {
@@ -356,20 +378,37 @@ function drawChart() {
         d: linePath(points, scaleX, scaleY, mode.valueOf), fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round",
       }),
     );
-    if (!isNarrow) {
-      const lastPoint = points.at(-1);
-      chartSvg.append(
-        svgElement("text", { x: scaleX(mode.secondsOf(lastPoint)) + 8, y: scaleY(mode.valueOf(lastPoint)) + 5, class: "line-label" }, hero.name),
-      );
-    }
   });
+  if (!isNarrow) drawLineLabels(mode, scaleX, scaleY);
 
   chartSvg.append(
     svgElement("line", { id: "crosshair", y1: margin.top, y2: height - margin.bottom, stroke: "var(--ink-soft)", "stroke-dasharray": "3 3", visibility: "hidden" }),
     svgElement("path", { id: "hovered-line", fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, visibility: "hidden" }),
   );
   document.getElementById("chart-caption").textContent =
-    mode.caption + (state.isSmoothed && STRENGTH_MODES.has(state.chartMode) ? SMOOTHING_NOTE : "");
+    mode.caption + (STRENGTH_MODES.has(state.chartMode) ? SMOOTHING_NOTES[state.smoothing] : "");
+  document.getElementById("smoothing-select").disabled = !STRENGTH_MODES.has(state.chartMode);
+}
+
+// The heroes drawn on the chart, and so the ones hovering can reach.
+function visibleHeroes() {
+  return state.showOtherHeroes ? state.heroes : state.pickedHeroes;
+}
+
+const MINIMUM_LABEL_GAP_PIXELS = 18;
+
+// Names at the end of the picked lines, pushed apart vertically when lines end close together.
+function drawLineLabels(mode, scaleX, scaleY) {
+  const labels = state.pickedHeroes
+    .map((hero) => {
+      const lastPoint = chartPoints(hero).at(-1);
+      return { name: hero.name, x: scaleX(mode.secondsOf(lastPoint)) + 8, y: scaleY(mode.valueOf(lastPoint)) + 5 };
+    })
+    .sort((first, second) => first.y - second.y);
+  labels.forEach((label, index) => {
+    if (index > 0) label.y = Math.max(label.y, labels[index - 1].y + MINIMUM_LABEL_GAP_PIXELS);
+  });
+  for (const label of labels) chartSvg.append(svgElement("text", { x: label.x, y: label.y, class: "line-label" }, label.name));
 }
 
 function tooltipRow(hero, color, point) {
@@ -401,7 +440,8 @@ function showTooltip(event) {
   const pointIndex = referencePoints.reduce(
     (closestIndex, point, index) => (distanceToPointer(point) < distanceToPointer(referencePoints[closestIndex]) ? index : closestIndex), 0);
   const pointOf = (hero) => chartPoints(hero)[pointIndex];
-  const nearestHero = state.heroes.reduce((closest, hero) =>
+  if (visibleHeroes().length === 0) return;
+  const nearestHero = visibleHeroes().reduce((closest, hero) =>
     Math.abs(scaleY(mode.valueOf(pointOf(hero))) - pointerY) < Math.abs(scaleY(mode.valueOf(pointOf(closest))) - pointerY) ? hero : closest);
 
   const crosshairX = scaleX(mode.secondsOf(referencePoints[pointIndex]));
@@ -462,6 +502,127 @@ function renderPickedHeroes() {
     return button;
   });
   container.replaceChildren(...buttons);
+}
+
+// ---------- Hero search ----------
+// A combobox: type to filter heroes, pick with a tap, a click, or the arrow keys and Enter.
+
+const heroSearchInput = document.getElementById("hero-search-input");
+const heroSuggestionList = document.getElementById("hero-suggestions");
+const heroSearch = { suggestions: [], activeIndex: -1 };
+
+// Names that start with the query first, then names with a word that starts with it, then any other match.
+function matchingHeroes(query) {
+  const normalizedQuery = query.trim().toLowerCase();
+  const unpicked = state.heroes
+    .filter((hero) => !state.pickedHeroes.includes(hero))
+    .sort((first, second) => first.name.localeCompare(second.name));
+  if (!normalizedQuery) return unpicked;
+  const matchQuality = (hero) => {
+    const name = hero.name.toLowerCase();
+    if (name.startsWith(normalizedQuery)) return 0;
+    if (name.split(/[^a-z]+/).some((word) => word.startsWith(normalizedQuery))) return 1;
+    return name.includes(normalizedQuery) ? 2 : null;
+  };
+  return unpicked
+    .map((hero) => ({ hero, quality: matchQuality(hero) }))
+    .filter(({ quality }) => quality !== null)
+    .sort((first, second) => first.quality - second.quality)
+    .map(({ hero }) => hero);
+}
+
+// The hero's name with the typed part in bold.
+function highlightedName(name, query) {
+  const matchStart = name.toLowerCase().indexOf(query.trim().toLowerCase());
+  if (!query.trim() || matchStart < 0) return [name];
+  const matchEnd = matchStart + query.trim().length;
+  const matchedPart = document.createElement("strong");
+  matchedPart.textContent = name.slice(matchStart, matchEnd);
+  return [name.slice(0, matchStart), matchedPart, name.slice(matchEnd)];
+}
+
+function renderHeroSuggestions() {
+  const query = heroSearchInput.value;
+  heroSearch.suggestions = matchingHeroes(query).slice(0, MAX_SUGGESTIONS);
+  heroSearch.activeIndex = query.trim() && heroSearch.suggestions.length > 0 ? 0 : -1;
+
+  const options = heroSearch.suggestions.map((hero, index) => {
+    const option = document.createElement("li");
+    option.id = `hero-suggestion-${hero.id}`;
+    option.setAttribute("role", "option");
+    option.dataset.heroId = hero.id;
+    option.setAttribute("aria-selected", String(index === heroSearch.activeIndex));
+    option.append(...highlightedName(hero.name, query));
+    return option;
+  });
+  if (options.length === 0) {
+    const emptyMessage = document.createElement("li");
+    emptyMessage.className = "no-suggestions";
+    emptyMessage.textContent = `No hero matches "${query.trim()}"`;
+    options.push(emptyMessage);
+  }
+  heroSuggestionList.replaceChildren(...options);
+  setSuggestionsOpen(true);
+  markActiveSuggestion();
+}
+
+function setSuggestionsOpen(isOpen) {
+  heroSuggestionList.hidden = !isOpen;
+  heroSearchInput.setAttribute("aria-expanded", String(isOpen));
+  if (!isOpen) heroSearchInput.removeAttribute("aria-activedescendant");
+}
+
+function markActiveSuggestion() {
+  const options = [...heroSuggestionList.querySelectorAll("[role=option]")];
+  options.forEach((option, index) => option.setAttribute("aria-selected", String(index === heroSearch.activeIndex)));
+  const activeOption = options[heroSearch.activeIndex];
+  if (activeOption) {
+    heroSearchInput.setAttribute("aria-activedescendant", activeOption.id);
+    activeOption.scrollIntoView({ block: "nearest" });
+  } else {
+    heroSearchInput.removeAttribute("aria-activedescendant");
+  }
+}
+
+function chooseHero(hero) {
+  togglePickedHero(hero);
+  heroSearchInput.value = "";
+  setSuggestionsOpen(false);
+}
+
+function bindHeroSearch() {
+  heroSearchInput.addEventListener("input", renderHeroSuggestions);
+  heroSearchInput.addEventListener("focus", renderHeroSuggestions);
+  heroSearchInput.addEventListener("blur", () => setSuggestionsOpen(false));
+
+  heroSearchInput.addEventListener("keydown", (event) => {
+    const suggestionCount = heroSearch.suggestions.length;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (heroSuggestionList.hidden) renderHeroSuggestions();
+      if (suggestionCount === 0) return;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      heroSearch.activeIndex = (heroSearch.activeIndex + step + suggestionCount) % suggestionCount;
+      markActiveSuggestion();
+    } else if (event.key === "Enter") {
+      const activeHero = heroSearch.suggestions[heroSearch.activeIndex];
+      if (activeHero) {
+        event.preventDefault();
+        chooseHero(activeHero);
+      }
+    } else if (event.key === "Escape") {
+      if (heroSuggestionList.hidden) heroSearchInput.value = "";
+      setSuggestionsOpen(false);
+    }
+  });
+
+  // pointerdown, not click, so the choice lands before the input's blur closes the list
+  heroSuggestionList.addEventListener("pointerdown", (event) => {
+    const option = event.target.closest("[role=option]");
+    if (!option) return;
+    event.preventDefault();
+    chooseHero(heroById(option.dataset.heroId));
+  });
 }
 
 // ---------- Ranking ----------
@@ -549,11 +710,7 @@ function bindEvents() {
     if (button) togglePickedHero(heroById(button.dataset.heroId));
   });
 
-  document.getElementById("hero-select").addEventListener("change", (event) => {
-    const hero = heroById(event.target.value);
-    if (hero && !state.pickedHeroes.includes(hero)) togglePickedHero(hero);
-    event.target.value = "";
-  });
+  bindHeroSearch();
 
   document.getElementById("chart-mode-select").addEventListener("change", (event) => {
     state.chartMode = event.target.value;
@@ -562,8 +719,14 @@ function bindEvents() {
     renderRanking();
   });
 
-  document.getElementById("smoothing-checkbox").addEventListener("change", (event) => {
-    state.isSmoothed = event.target.checked;
+  document.getElementById("other-heroes-checkbox").addEventListener("change", (event) => {
+    state.showOtherHeroes = event.target.checked;
+    hideTooltip();
+    drawChart();
+  });
+
+  document.getElementById("smoothing-select").addEventListener("change", (event) => {
+    state.smoothing = event.target.value;
     hideTooltip();
     drawChart();
     renderRanking();
@@ -580,10 +743,6 @@ function bindEvents() {
 }
 
 function fillSelects() {
-  const heroSelect = document.getElementById("hero-select");
-  for (const hero of [...state.heroes].sort((first, second) => first.name.localeCompare(second.name))) {
-    heroSelect.append(new Option(hero.name, hero.id));
-  }
   const minuteSelect = document.getElementById("minute-select");
   for (const seconds of snapshotTimes()) {
     minuteSelect.append(new Option(formatInterval(seconds), seconds, false, seconds === state.rankingSeconds));
