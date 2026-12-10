@@ -41,6 +41,7 @@
           <span class="small">Show</span>
           <select id="chart-mode-select">
             <option value="strength" selected>Strength per minute</option>
+            <option value="adjusted">Win rate adjusted</option>
             <option value="power">Running total</option>
           </select>
         </label>
@@ -57,7 +58,7 @@
       <div class="ranking-header">
         <div>
           <h2 id="ranking-title">Ranking by minute</h2>
-          <p class="small">Strength in the chosen interval, percentage points per minute. Select a hero to add it to the chart.</p>
+          <p class="small" id="ranking-description"></p>
         </div>
         <label>
           <span class="small">Minute</span>
@@ -84,6 +85,6 @@
     <p class="small">Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
   </footer>
 
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

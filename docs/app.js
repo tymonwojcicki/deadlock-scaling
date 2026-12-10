@@ -21,6 +21,17 @@ const CHART_MODES = {
       "Strength: how much more the team's chance to win rises per minute during that interval than an average hero's team's, " +
       "in percentage points per minute, at equal game state. Shaded bands: 95% intervals.",
   },
+  adjusted: {
+    valueOf: (point) => point.adjustedStrength,
+    // ignores the small uncertainty of the hero's own average
+    standardErrorOf: (point) => point.strengthStandardError,
+    secondsOf: (point) => (point.intervalStartSeconds + point.seconds) / 2,
+    format: (fraction) => formatPoints(fraction, 2),
+    caption:
+      "Win rate adjusted: strength minus the hero's own average strength per minute played, in percentage points per minute. " +
+      "Above zero, the hero is stronger than it usually is; it shows when a hero peaks, not how good it is overall. " +
+      "Shaded bands: 95% intervals.",
+  },
   power: {
     valueOf: (point) => point.power,
     standardErrorOf: (point) => point.standardError,
@@ -69,6 +80,7 @@ function parseCurves(csvText) {
   for (const hero of heroes) {
     hero.points.sort((first, second) => first.seconds - second.seconds);
     addIntervalStrength(hero.points);
+    addWinRateAdjustedStrength(hero.points);
   }
   return heroes;
 }
@@ -87,6 +99,19 @@ function addIntervalStrength(points) {
     previousSeconds = point.seconds;
     previousPowerVariance = powerVariance;
   }
+}
+
+// Removes the hero's overall win rate: its total change over all minutes played, spread evenly over those minutes.
+function addWinRateAdjustedStrength(points) {
+  const totalChange = points.reduce((sum, point) => sum + point.games * point.averageChange, 0);
+  const totalMinutesPlayed = points.reduce((sum, point) => sum + point.games * (point.seconds - point.intervalStartSeconds) / 60, 0);
+  const averageStrength = totalChange / totalMinutesPlayed;
+  for (const point of points) point.adjustedStrength = point.strength - averageStrength;
+}
+
+// The ranking follows the chart when it shows win rate adjusted strength, and shows plain strength otherwise.
+function rankingValueOf(point) {
+  return state.chartMode === "adjusted" ? point.adjustedStrength : point.strength;
 }
 
 function pointAt(hero, seconds) {
@@ -325,18 +350,19 @@ function renderPickedHeroes() {
 
 function renderRanking() {
   const seconds = state.rankingSeconds;
-  const ranked = heroesByStrengthAt(seconds);
-  const largestMagnitude = Math.max(...ranked.map((hero) => Math.abs(strengthAt(hero, seconds))));
+  const ranked = [...state.heroes].sort((first, second) => rankingValueOf(pointAt(second, seconds)) - rankingValueOf(pointAt(first, seconds)));
+  const largestMagnitude = Math.max(...ranked.map((hero) => Math.abs(rankingValueOf(pointAt(hero, seconds)))));
 
   const items = ranked.map((hero) => {
     const point = pointAt(hero, seconds);
     const pickIndex = state.pickedHeroes.indexOf(hero);
-    const halfWidthPercent = (Math.abs(point.strength) / largestMagnitude) * 50;
+    const rankingValue = rankingValueOf(point);
+    const halfWidthPercent = (Math.abs(rankingValue) / largestMagnitude) * 50;
 
     const bar = document.createElement("span");
     bar.className = "bar";
     bar.style.width = `${halfWidthPercent}%`;
-    bar.style.left = point.strength >= 0 ? "50%" : `${50 - halfWidthPercent}%`;
+    bar.style.left = rankingValue >= 0 ? "50%" : `${50 - halfWidthPercent}%`;
     if (pickIndex >= 0) bar.style.background = PICK_COLORS[pickIndex];
 
     const track = document.createElement("span");
@@ -347,7 +373,7 @@ function renderRanking() {
     name.textContent = hero.name;
     const value = document.createElement("span");
     value.className = "ranking-value";
-    value.textContent = formatPoints(point.strength, 2);
+    value.textContent = formatPoints(rankingValue, 2);
     value.title = `95% interval ± ${(1.96 * point.strengthStandardError * 100).toFixed(2)}, ${point.games.toLocaleString()} matches`;
 
     const button = document.createElement("button");
@@ -362,6 +388,9 @@ function renderRanking() {
   document.getElementById("ranking").replaceChildren(...items);
 
   const typicalUncertainty = ranked.map((hero) => 1.96 * pointAt(hero, seconds).strengthStandardError).sort((first, second) => first - second)[Math.floor(ranked.length / 2)];
+  document.getElementById("ranking-description").textContent = state.chartMode === "adjusted"
+    ? "Win rate adjusted strength in the chosen interval: how much stronger than its own average each hero is, percentage points per minute. Select a hero to add it to the chart."
+    : "Strength in the chosen interval, percentage points per minute. Select a hero to add it to the chart.";
   document.getElementById("ranking-uncertainty").textContent =
     `Typical 95% interval at ${formatInterval(seconds)}: ± ${(typicalUncertainty * 100).toFixed(2)}. ` +
     "Heroes closer together than that are not reliably different. Hover over a value for its interval and match count.";
@@ -412,6 +441,7 @@ function bindEvents() {
     state.chartMode = event.target.value;
     hideTooltip();
     drawChart();
+    renderRanking();
   });
 
   document.getElementById("minute-select").addEventListener("change", (event) => {
