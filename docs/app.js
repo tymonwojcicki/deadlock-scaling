@@ -28,7 +28,7 @@ const CHART_MODES = {
     secondsOf: (point) => (point.intervalStartSeconds + point.seconds) / 2,
     format: (fraction) => formatPoints(fraction, 2),
     caption:
-      "Win rate adjusted: strength minus the hero's own average strength per minute played, in percentage points per minute. " +
+      "Win rate adjusted: strength minus the hero's own average strength over the first 60 minutes, in percentage points per minute. " +
       "Above zero, the hero is stronger than it usually is; it shows when a hero peaks, not how good it is overall. " +
       "Shaded bands: 95% intervals.",
   },
@@ -43,13 +43,13 @@ const CHART_MODES = {
   },
   adjustedPower: {
     valueOf: (point) => point.adjustedPower,
-    // ignores the small uncertainty of the hero's own average
-    standardErrorOf: (point) => point.standardError,
+    standardErrorOf: (point) => point.adjustedPowerStandardError,
     secondsOf: (point) => point.seconds,
     format: (fraction) => formatPoints(fraction, 1),
     caption:
-      "Running total, win rate adjusted: the running total minus the hero's own average strength times the minutes elapsed, " +
-      "in percentage points. Rising sections are where the hero is stronger than it usually is. Shaded bands: 95% intervals.",
+      "Running total, win rate adjusted: the running total with the hero's overall level removed, so every line starts and " +
+      "ends at zero. Rising sections are where the hero is stronger than its own average over the first 60 minutes, " +
+      "falling sections where it is weaker. Percentage points. Shaded bands: 95% intervals.",
   },
 };
 
@@ -125,14 +125,21 @@ function addIntervalStrength(points) {
   }
 }
 
-// Removes the hero's overall win rate: its total change over all minutes played, spread evenly over those minutes.
+// Removes the hero's overall level: its average strength over the charted minutes, 0 to 60.
+// The adjusted running total then starts and ends at zero, and only its shape in between carries information.
+// (Averaging over minutes actually played instead pins every curve near the average match length, mid-chart.)
 function addWinRateAdjustment(points) {
-  const totalChange = points.reduce((sum, point) => sum + point.games * point.averageChange, 0);
-  const totalMinutesPlayed = points.reduce((sum, point) => sum + point.games * (point.seconds - point.intervalStartSeconds) / 60, 0);
-  const averageStrength = totalChange / totalMinutesPlayed;
+  const lastPoint = points.at(-1);
+  const chartedMinutes = lastPoint.seconds / 60;
+  const averageStrength = lastPoint.power / chartedMinutes;
+  const lastPowerVariance = lastPoint.standardError ** 2;
   for (const point of points) {
+    const shareOfChart = point.seconds / lastPoint.seconds;
     point.averageStrength = averageStrength;
     point.adjustedPower = point.power - averageStrength * (point.seconds / 60);
+    // Running-total increments are independent, so Cov(power(t), power(end)) = Var(power(t)): a bridge pinned at both ends.
+    const adjustedPowerVariance = point.standardError ** 2 * (1 - 2 * shareOfChart) + shareOfChart ** 2 * lastPowerVariance;
+    point.adjustedPowerStandardError = Math.sqrt(Math.max(0, adjustedPowerVariance));
   }
 }
 
@@ -270,7 +277,7 @@ function snapshotTimes() {
 // Every match starts at even odds, so the running total starts at zero.
 function chartPoints(hero) {
   if (STRENGTH_MODES.has(state.chartMode)) return hero.points;
-  return [{ seconds: 0, power: 0, adjustedPower: 0, standardError: 0 }, ...hero.points];
+  return [{ seconds: 0, power: 0, adjustedPower: 0, standardError: 0, adjustedPowerStandardError: 0 }, ...hero.points];
 }
 
 // ---------- Formatting ----------
