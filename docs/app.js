@@ -22,6 +22,10 @@ const MAX_HEROES_WITH_RANGE = 3;
 const MAX_SUGGESTIONS = 8;
 const MINIMUM_LABEL_GAP_PIXELS = 18;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+// Every match counts for six heroes on each team, so summing hero games over-counts matches twelve times.
+const HEROES_PER_MATCH = 12;
+// The tallest game length bar reaches this share of the plot height, so the bars stay a backdrop.
+const GAME_LENGTH_BAR_HEIGHT_SHARE = 0.3;
 
 // heavy: the overall shape; light: only what sampling noise explains is removed; off: the measured values.
 const SMOOTHING_LEVELS = { heavy: "Smooth", light: "Detailed", off: "Raw data" };
@@ -33,6 +37,8 @@ const state = {
   baseline: "self",
   smoothing: "heavy",
   showOtherHeroes: true,
+  showGameLengths: true,
+  gameLengths: null,
 };
 
 // ---------- Data ----------
@@ -42,11 +48,14 @@ function parseCurves(csvText) {
   const [headerLine, ...lines] = csvText.trim().split("\n");
   const columnNames = headerLine.split(",");
   const heroesById = new Map();
+  const heroGamesByIntervalEnd = new Map();
 
   for (const line of lines) {
     const values = line.split(",");
     const row = Object.fromEntries(columnNames.map((name, index) => [name, values[index]]));
     const seconds = Number(row.game_time_s);
+    // Rows past 60 minutes are not drawn but still count towards how long games last.
+    heroGamesByIntervalEnd.set(seconds, (heroGamesByIntervalEnd.get(seconds) ?? 0) + Number(row.games));
     if (seconds > CHART_END_SECONDS) continue;
     if (!heroesById.has(row.hero_id)) {
       heroesById.set(row.hero_id, { id: row.hero_id, name: row.hero_name, slug: slugOf(row.hero_name), points: [] });
@@ -65,7 +74,28 @@ function parseCurves(csvText) {
   }
   addSmoothedStrength(heroes);
   for (const hero of heroes) addUsualStrength(hero);
-  return heroes;
+  return { heroes, gameLengths: gameLengthsFrom(heroGamesByIntervalEnd) };
+}
+
+// A hero's games in an interval are its matches still running when the interval starts, so the match count per
+// interval is how many matches lasted past the interval's start. Differences between neighbours give when games end.
+function gameLengthsFrom(heroGamesByIntervalEnd) {
+  const intervalEnds = [...heroGamesByIntervalEnd.keys()].sort((first, second) => first - second);
+  const matchesRunningPast = new Map([[intervalEnds.at(-1), 0]]);
+  intervalEnds.forEach((intervalEnd, index) => {
+    const intervalStart = index === 0 ? 0 : intervalEnds[index - 1];
+    matchesRunningPast.set(intervalStart, heroGamesByIntervalEnd.get(intervalEnd) / HEROES_PER_MATCH);
+  });
+  const totalMatches = matchesRunningPast.get(0);
+  const shareRunningPast = (seconds) => matchesRunningPast.get(seconds) / totalMatches;
+
+  const intervals = intervalEnds.map((intervalEnd, index) => {
+    const startSeconds = index === 0 ? 0 : intervalEnds[index - 1];
+    return { startSeconds, endSeconds: intervalEnd, endedShare: shareRunningPast(startSeconds) - shareRunningPast(intervalEnd) };
+  });
+  // Games are counted as ending in the middle of their interval: off by at most a minute or so.
+  const averageSeconds = intervals.reduce((sum, interval) => sum + interval.endedShare * (interval.startSeconds + interval.endSeconds) / 2, 0);
+  return { intervals, averageSeconds, shareRunningPast };
 }
 
 function slugOf(name) {
@@ -264,6 +294,7 @@ function drawChart() {
 
   chartSvg.replaceChildren();
   drawPhaseBands(scaleX, margin, height);
+  if (state.showGameLengths) drawGameLengthBars(scaleX, margin, height);
   drawGrid(scaleX, scaleY, verticalExtent, margin, width, height, isNarrow);
 
   const heroCoordinates = (hero, valueAt = (point) => valueOf(hero, point)) =>
@@ -291,6 +322,7 @@ function drawChart() {
   });
 
   if (!isNarrow) drawLineLabels(scaleX, scaleY);
+  if (state.showGameLengths) drawAverageGameLength(scaleX, margin, height);
   chartSvg.append(
     svgElement("line", { id: "crosshair", y1: margin.top, y2: height - margin.bottom, class: "crosshair", visibility: "hidden" }),
     svgElement("path", { id: "hovered-line", class: "hovered-line", visibility: "hidden" }),
@@ -306,6 +338,39 @@ function drawPhaseBands(scaleX, margin, height) {
     }
     chartSvg.append(svgElement("text", { x: (left + right) / 2, y: margin.top - 10, "text-anchor": "middle", class: "phase-label" }, `${phase.name} game`));
   });
+}
+
+// Bars along the bottom of the plot: how many games end in each interval, as a share per minute so that
+// 3- and 5-minute intervals compare fairly.
+function drawGameLengthBars(scaleX, margin, height) {
+  const plotBottom = height - margin.bottom;
+  const drawnIntervals = state.gameLengths.intervals.filter((interval) => interval.endSeconds <= CHART_END_SECONDS);
+  const sharePerMinute = (interval) => interval.endedShare / ((interval.endSeconds - interval.startSeconds) / 60);
+  const largestSharePerMinute = Math.max(...drawnIntervals.map(sharePerMinute));
+  const tallestBarHeight = GAME_LENGTH_BAR_HEIGHT_SHARE * (plotBottom - margin.top);
+  let tallestBar = null;
+  for (const interval of drawnIntervals) {
+    const barHeight = (sharePerMinute(interval) / largestSharePerMinute) * tallestBarHeight;
+    const bar = { x: scaleX(interval.startSeconds) + 1, width: scaleX(interval.endSeconds) - scaleX(interval.startSeconds) - 2, y: plotBottom - barHeight, height: barHeight };
+    chartSvg.append(svgElement("rect", { ...bar, class: "game-length-bar" }));
+    if (!tallestBar || bar.height > tallestBar.height) tallestBar = bar;
+  }
+  chartSvg.append(svgElement("text", { x: tallestBar.x + tallestBar.width / 2, y: tallestBar.y - 6, "text-anchor": "middle", class: "game-length-caption" }, "Games ending"));
+}
+
+function drawAverageGameLength(scaleX, margin, height) {
+  const x = scaleX(state.gameLengths.averageSeconds);
+  chartSvg.append(
+    svgElement("line", { x1: x, x2: x, y1: margin.top, y2: height - margin.bottom, class: "average-length-line" }),
+    svgElement("text", { x: x - 6, y: margin.top + 14, "text-anchor": "end", class: "average-length-label" },
+      `Average game ${Math.round(state.gameLengths.averageSeconds / 60)} min`),
+  );
+}
+
+// "62%" of games, or "<1%" for the long tail.
+function formatShareOfGames(share) {
+  const percent = share * 100;
+  return percent < 1 && percent > 0 ? "<1%" : `${Math.round(percent)}%`;
 }
 
 // A step of 1, 2 or 5 times a power of ten that gives about five grid lines.
@@ -401,6 +466,13 @@ function showTooltip(event) {
   heading.textContent = `Minutes ${Math.round(referencePoint.intervalStartSeconds / 60)}–${Math.round(referencePoint.seconds / 60)}`;
   const rows = state.pickedHeroes.map((hero, index) => tooltipRow(hero, PICK_COLORS[index], hero.points[pointIndex]));
   if (!nearestIsPicked) rows.push(tooltipRow(nearestHero, "var(--ink)", nearestHero.points[pointIndex]));
+  if (state.showGameLengths) {
+    const gameLengthNote = document.createElement("div");
+    gameLengthNote.className = "tooltip-note";
+    const startMinute = Math.round(referencePoint.intervalStartSeconds / 60);
+    gameLengthNote.textContent = `${formatShareOfGames(state.gameLengths.shareRunningPast(referencePoint.intervalStartSeconds))} of games last past ${startMinute} min`;
+    rows.push(gameLengthNote);
+  }
   tooltip.replaceChildren(heading, ...rows);
   tooltip.hidden = false;
   const left = Math.min(pointerX + 16, bounds.width - tooltip.offsetWidth - 4);
@@ -629,6 +701,10 @@ function bindEvents() {
     state.showOtherHeroes = event.target.checked;
     render();
   });
+  document.getElementById("game-lengths-checkbox").addEventListener("change", (event) => {
+    state.showGameLengths = event.target.checked;
+    render();
+  });
   window.addEventListener("hashchange", () => {
     const heroes = heroesFromAddress();
     if (heroes.length > 0) {
@@ -643,7 +719,7 @@ async function start() {
   try {
     const response = await fetch("power_curves.csv");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    state.heroes = parseCurves(await response.text());
+    ({ heroes: state.heroes, gameLengths: state.gameLengths } = parseCurves(await response.text()));
   } catch (error) {
     document.getElementById("load-error").hidden = false;
     document.getElementById("load-error").textContent =

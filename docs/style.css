@@ -400,6 +400,37 @@ p {
   stroke-width: 1.5;
 }
 
+/* When games end: a faint histogram along the bottom and a dashed line at the average length */
+.game-length-bar {
+  fill: light-dark(#d5d9df, #353a44);
+  opacity: 0.7;
+}
+
+.game-length-caption {
+  font-size: 13px;
+  fill: var(--ink-soft);
+}
+
+.average-length-line {
+  stroke: var(--ink-soft);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.average-length-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink-soft);
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 4px;
+}
+
+.tooltip-note {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
 .other-hero-line {
   fill: none;
   stroke: light-dark(#c7ccd3, #3d434d);
