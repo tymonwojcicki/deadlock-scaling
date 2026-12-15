@@ -63,6 +63,7 @@ function parseCurves(csvText) {
     heroesById.get(row.hero_id).points.push({
       seconds,
       averageChange: Number(row.average_win_probability_change),
+      games: Number(row.games),
       powerStandardError: Number(row.power_standard_error),
     });
   }
@@ -120,12 +121,15 @@ function addIntervalStrength(points) {
   }
 }
 
-// A hero's usual level: its strength averaged over the first 60 minutes, for each way of drawing the lines.
+// A hero's usual level: its strength averaged over every minute actually played in its first 60 minutes, so a
+// minute that few games reach counts for little. This tracks the hero's win rate.
 function addUsualStrength(hero) {
   hero.usualStrength = {};
+  const minutesPlayed = (point) => point.games * point.intervalMinutes;
+  const totalMinutesPlayed = hero.points.reduce((sum, point) => sum + minutesPlayed(point), 0);
   for (const smoothing of Object.keys(SMOOTHING_LEVELS)) {
-    const weightedTotal = hero.points.reduce((sum, point) => sum + strengthOf(point, smoothing) * point.intervalMinutes, 0);
-    hero.usualStrength[smoothing] = weightedTotal / (CHART_END_SECONDS / 60);
+    const weightedTotal = hero.points.reduce((sum, point) => sum + strengthOf(point, smoothing) * minutesPlayed(point), 0);
+    hero.usualStrength[smoothing] = weightedTotal / totalMinutesPlayed;
   }
 }
 
