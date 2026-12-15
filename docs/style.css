@@ -155,7 +155,13 @@ p {
 }
 
 .chart-footer p {
+  max-width: none;
   margin: 0;
+}
+
+.chart-footer a,
+.site-footer a {
+  white-space: nowrap;
 }
 
 /* Below the chart, so the picker is set larger than the chips around the chart to stay easy to find */
@@ -624,8 +630,15 @@ code {
 
 /* Footer */
 
+/* The rule is drawn inside the padding so it spans the content width, not the gutters */
 .site-footer {
-  padding-block: 32px 48px;
+  padding-block: 0 48px;
+}
+
+.site-footer::before {
+  content: "";
+  display: block;
+  margin-bottom: 32px;
   border-top: 1px solid var(--rule);
 }
 
