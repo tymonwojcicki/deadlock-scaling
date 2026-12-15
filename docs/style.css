@@ -498,7 +498,7 @@ p {
   stroke-width: 1.5;
 }
 
-/* When games end: a faint histogram along the bottom and a dashed line at the average length */
+/* When games end: a faint histogram along the bottom */
 .game-length-bar {
   fill: light-dark(#d5d9df, #353a44);
   opacity: 0.7;
@@ -507,12 +507,6 @@ p {
 .game-length-caption {
   font-size: 13px;
   fill: var(--ink-soft);
-}
-
-.average-length-line {
-  stroke: var(--ink-soft);
-  stroke-width: 1.5;
-  stroke-dasharray: 6 4;
 }
 
 .tooltip-note {
