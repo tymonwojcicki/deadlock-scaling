@@ -355,7 +355,7 @@ function drawGameLengthBars(scaleX, margin, height) {
     chartSvg.append(svgElement("rect", { ...bar, class: "game-length-bar" }));
     if (!tallestBar || bar.height > tallestBar.height) tallestBar = bar;
   }
-  chartSvg.append(svgElement("text", { x: tallestBar.x + tallestBar.width / 2, y: tallestBar.y - 6, "text-anchor": "middle", class: "game-length-caption" }, "Games ending"));
+  chartSvg.append(svgElement("text", { x: tallestBar.x + tallestBar.width / 2, y: tallestBar.y - 6, "text-anchor": "middle", class: "game-length-caption" }, "Game duration distribution"));
 }
 
 function drawAverageGameLength(scaleX, margin, height) {

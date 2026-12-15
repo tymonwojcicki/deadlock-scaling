@@ -23,5 +23,6 @@ Weak machine: 16 CPU cores, 15 GB RAM, about 22 GB free disk, GTX 1070. Optimize
 
 ## Conventions
 
+- Copy: before any change that adds or rewords text a visitor sees (page text, labels, tooltips, captions, titles), propose the exact wording in chat and wait for approval. Do not ship unapproved copy.
 - Python, `.venv` in the repo, pinned `requirements.txt` (fall back to Python 3.12 via mise if a wheel is missing for 3.14)
 - Strict, descriptive naming for variables and functions
