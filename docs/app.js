@@ -273,7 +273,7 @@ function drawChart() {
   const width = chartSvg.clientWidth;
   const height = chartSvg.clientHeight;
   const isNarrow = width < 560;
-  const margin = { top: 34, right: isNarrow ? 12 : 120, bottom: 30, left: 44 };
+  const margin = { top: 34, right: isNarrow ? 12 : 120, bottom: 30, left: 66 };
 
   // Symmetric around zero and scaled to the drawn lines, so hiding other heroes zooms in on the picked ones.
   const scaledHeroes = visibleHeroes().length > 0 ? visibleHeroes() : state.heroes;
@@ -289,6 +289,7 @@ function drawChart() {
   drawPhaseBands(scaleX, margin, height);
   if (state.showGameLengths) drawGameLengthBars(scaleX, margin, height);
   drawGrid(scaleX, scaleY, verticalExtent, margin, width, height, isNarrow);
+  drawVerticalAxisTitle(margin, height);
 
   const heroCoordinates = (hero, valueAt = (point) => valueOf(hero, point)) =>
     hero.points.map((point) => [scaleX(point.middleSeconds), scaleY(valueAt(point))]);
@@ -355,9 +356,14 @@ function drawAverageGameLength(scaleX, margin, height) {
   const x = scaleX(state.gameLengths.averageSeconds);
   chartSvg.append(
     svgElement("line", { x1: x, x2: x, y1: margin.top, y2: height - margin.bottom, class: "average-length-line" }),
-    svgElement("text", { x: x - 6, y: margin.top + 14, "text-anchor": "end", class: "average-length-label" },
-      `Average game ${Math.round(state.gameLengths.averageSeconds / 60)} min`),
   );
+}
+
+function drawVerticalAxisTitle(margin, height) {
+  const middleY = (margin.top + height - margin.bottom) / 2;
+  chartSvg.append(svgElement("text", {
+    x: 0, y: 0, transform: `translate(13, ${middleY}) rotate(-90)`, "text-anchor": "middle", class: "axis-title",
+  }, "Win chance gained per minute (%)"));
 }
 
 // "62%" of games, or "<1%" for the long tail.

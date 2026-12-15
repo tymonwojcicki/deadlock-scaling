@@ -410,9 +410,8 @@ p {
 }
 
 .axis-title {
-  margin: 0 0 4px;
   font-size: 13px;
-  color: var(--ink-soft);
+  fill: var(--ink-soft);
 }
 
 .chart {
@@ -473,15 +472,6 @@ p {
   stroke: var(--ink-soft);
   stroke-width: 1.5;
   stroke-dasharray: 6 4;
-}
-
-.average-length-label {
-  font-size: 13px;
-  font-weight: 600;
-  fill: var(--ink-soft);
-  paint-order: stroke;
-  stroke: var(--ground);
-  stroke-width: 4px;
 }
 
 .tooltip-note {
