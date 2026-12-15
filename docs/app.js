@@ -265,6 +265,17 @@ function svgElement(tagName, attributes = {}, textContent = null) {
   return element;
 }
 
+// Each value covers its whole interval, so the line runs flat from the first interval's start and to the last interval's end.
+function lineCoordinates(hero, valueAt, scaleX, scaleY) {
+  const firstPoint = hero.points[0];
+  const lastPoint = hero.points.at(-1);
+  return [
+    [scaleX(firstPoint.intervalStartSeconds), scaleY(valueAt(firstPoint))],
+    ...hero.points.map((point) => [scaleX(point.middleSeconds), scaleY(valueAt(point))]),
+    [scaleX(lastPoint.seconds), scaleY(valueAt(lastPoint))],
+  ];
+}
+
 function pathThrough(coordinates) {
   return coordinates.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
 }
@@ -284,7 +295,7 @@ function drawChart() {
   const width = chartSvg.clientWidth;
   const height = chartSvg.clientHeight;
   const isNarrow = width < 560;
-  const margin = { top: 30, right: isNarrow ? 12 : 120, bottom: 30, left: 52 };
+  const margin = { top: 30, right: isNarrow ? 12 : 140, bottom: 30, left: 52 };
 
   // Symmetric around zero and scaled to the drawn lines, so hiding other heroes zooms in on the picked ones.
   const scaledHeroes = visibleHeroes().length > 0 ? visibleHeroes() : state.heroes;
@@ -301,8 +312,7 @@ function drawChart() {
   if (state.showGameLengths) drawGameLengthBars(scaleX, margin, height);
   drawGrid(scaleX, scaleY, verticalExtent, margin, width, height, isNarrow);
 
-  const heroCoordinates = (hero, valueAt = (point) => valueOf(hero, point)) =>
-    hero.points.map((point) => [scaleX(point.middleSeconds), scaleY(valueAt(point))]);
+  const heroCoordinates = (hero, valueAt = (point) => valueOf(hero, point)) => lineCoordinates(hero, valueAt, scaleX, scaleY);
 
   if (state.showOtherHeroes) {
     for (const hero of state.heroes) {
@@ -325,7 +335,7 @@ function drawChart() {
     }
   });
 
-  if (!isNarrow) drawLineLabels(scaleX, scaleY);
+  if (!isNarrow) drawLineLabels(scaleX, scaleY, margin, width, height);
   if (state.showGameLengths) {
     drawAverageGameLength(scaleX, margin, height);
     drawGameLengthCaption(scaleX, margin, height);
@@ -436,17 +446,29 @@ function drawGrid(scaleX, scaleY, verticalExtent, margin, width, height, isNarro
 }
 
 // Names at the end of the picked lines, pushed apart vertically when lines end close together.
-function drawLineLabels(scaleX, scaleY) {
+// Labels sit in a column past the plot's right edge; a leader line ties each to its line's end when they are pushed apart.
+function drawLineLabels(scaleX, scaleY, margin, width, height) {
+  const plotRight = width - margin.right;
   const labels = state.pickedHeroes
     .map((hero, index) => {
-      const lastPoint = hero.points.at(-1);
-      return { name: hero.name, color: PICK_COLORS[index], x: scaleX(lastPoint.middleSeconds) + 10, y: scaleY(valueOf(hero, lastPoint)) + 5 };
+      const lineEndY = scaleY(valueOf(hero, hero.points.at(-1)));
+      return { name: hero.name, color: PICK_COLORS[index], lineEndY, labelY: lineEndY };
     })
-    .sort((first, second) => first.y - second.y);
+    .sort((first, second) => first.lineEndY - second.lineEndY);
   labels.forEach((label, index) => {
-    if (index > 0) label.y = Math.max(label.y, labels[index - 1].y + MINIMUM_LABEL_GAP_PIXELS);
+    if (index > 0) label.labelY = Math.max(label.labelY, labels[index - 1].labelY + MINIMUM_LABEL_GAP_PIXELS);
   });
-  for (const label of labels) chartSvg.append(svgElement("text", { x: label.x, y: label.y, fill: label.color, class: "line-label" }, label.name));
+  const lowestLabelY = height - margin.bottom;
+  for (let index = labels.length - 1; index >= 0; index--) {
+    const nextLabelY = index === labels.length - 1 ? lowestLabelY : labels[index + 1].labelY - MINIMUM_LABEL_GAP_PIXELS;
+    labels[index].labelY = Math.min(labels[index].labelY, nextLabelY);
+  }
+  for (const label of labels) {
+    chartSvg.append(
+      svgElement("path", { d: `M${plotRight + 4},${label.lineEndY.toFixed(1)}L${plotRight + 12},${label.lineEndY.toFixed(1)}L${plotRight + 20},${label.labelY.toFixed(1)}L${plotRight + 24},${label.labelY.toFixed(1)}`, class: "label-leader" }),
+      svgElement("text", { x: plotRight + 28, y: label.labelY + 5, fill: label.color, class: "line-label" }, label.name),
+    );
+  }
 }
 
 // ---------- Tooltip: what each picked hero is like at the hovered minute ----------
@@ -488,7 +510,7 @@ function showTooltip(event) {
   crosshair.setAttribute("visibility", "visible");
   const nearestIsPicked = state.pickedHeroes.includes(nearestHero);
   const hoveredLine = document.getElementById("hovered-line");
-  hoveredLine.setAttribute("d", pathThrough(nearestHero.points.map((point) => [scaleX(point.middleSeconds), scaleY(valueOf(nearestHero, point))])));
+  hoveredLine.setAttribute("d", pathThrough(lineCoordinates(nearestHero, (point) => valueOf(nearestHero, point), scaleX, scaleY)));
   hoveredLine.setAttribute("visibility", nearestIsPicked ? "hidden" : "visible");
 
   const heading = document.createElement("div");

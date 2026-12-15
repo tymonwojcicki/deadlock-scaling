@@ -549,6 +549,12 @@ p {
   stroke-width: 4px;
 }
 
+.label-leader {
+  fill: none;
+  stroke: var(--ink-soft);
+  opacity: 0.6;
+}
+
 .crosshair {
   stroke: var(--ink-soft);
   stroke-dasharray: 3 3;
