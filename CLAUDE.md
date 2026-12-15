@@ -24,7 +24,8 @@ Weak machine: 16 CPU cores, 15 GB RAM, about 22 GB free disk, GTX 1070. Optimize
 ## Conventions
 
 - Copy: before any change that adds or rewords text a visitor sees (page text, labels, tooltips, captions, titles), propose the exact wording in chat and wait for approval. Do not ship unapproved copy.
-- Corners: small radii only (`--radius`, `--radius-large` in `docs/style.css`), angular rather than pill-shaped.
+- Corners: use `--radius` and `--radius-large` from `docs/style.css`: softly rounded to match the type, never pill-shaped. One radius system across the whole site.
 - Python, `.venv` in the repo, pinned `requirements.txt` (fall back to Python 3.12 via mise if a wheel is missing for 3.14)
 - Strict, descriptive naming for variables and functions
+- No code comments, unless there is an exceptionally strong reason (e.g. a non-obvious constraint the code cannot express). Let names carry the meaning.
 - Git: commit on a `claude/` branch, then fast-forward merge it into `main` and push without asking; `main` publishes the live site.
