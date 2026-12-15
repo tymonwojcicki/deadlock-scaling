@@ -94,7 +94,9 @@ function gameLengthsFrom(heroGamesByIntervalEnd) {
     matchesRunningPast.set(intervalStart, heroGamesByIntervalEnd.get(intervalEnd) / HEROES_PER_MATCH);
   });
   const totalMatches = matchesRunningPast.get(0);
-  const shareRunningPast = (seconds) => matchesRunningPast.get(seconds) / totalMatches;
+  const boundaries = [...matchesRunningPast.keys()].sort((first, second) => first - second);
+  const shareRunningPast = (seconds) =>
+    interpolate(boundaries.map((boundary) => [boundary, matchesRunningPast.get(boundary) / totalMatches]), seconds);
 
   const intervals = intervalEnds.map((intervalEnd, index) => {
     const startSeconds = index === 0 ? 0 : intervalEnds[index - 1];
@@ -274,6 +276,19 @@ function extendedLine(hero, valueAt) {
     ...middlePoints,
     extendTo(hero.points.at(-1).seconds, middlePoints.at(-1), middlePoints.at(-2)),
   ];
+}
+
+function interpolate(sortedPairs, x) {
+  const upperIndex = sortedPairs.findIndex(([pairX]) => pairX >= x);
+  if (upperIndex === -1) return sortedPairs.at(-1)[1];
+  if (upperIndex === 0) return sortedPairs[0][1];
+  const [lowerX, lowerY] = sortedPairs[upperIndex - 1];
+  const [upperX, upperY] = sortedPairs[upperIndex];
+  return lowerY + ((upperY - lowerY) * (x - lowerX)) / (upperX - lowerX);
+}
+
+function valueAtSeconds(hero, seconds) {
+  return interpolate(extendedLine(hero, (point) => valueOf(hero, point)), seconds);
 }
 
 function lineCoordinates(hero, valueAt, scaleX, scaleY) {
@@ -479,7 +494,7 @@ function drawLineLabels(scaleX, scaleY, margin, width, height) {
 
 // ---------- Tooltip: what each picked hero is like at the hovered minute ----------
 
-function tooltipRow(hero, color, point) {
+function tooltipRow(hero, color, value) {
   const row = document.createElement("div");
   row.className = "tooltip-row";
   const swatch = document.createElement("span");
@@ -487,32 +502,31 @@ function tooltipRow(hero, color, point) {
   swatch.style.background = color;
   const name = document.createElement("span");
   name.textContent = hero.name;
-  const value = document.createElement("b");
-  value.textContent = formatStrength(valueOf(hero, point));
-  row.append(swatch, name, value);
+  const valueLabel = document.createElement("b");
+  valueLabel.textContent = formatStrength(value);
+  row.append(swatch, name, valueLabel);
   return row;
 }
 
 function showTooltip(event) {
   if (!chartGeometry) return;
-  const { scaleX, scaleY } = chartGeometry;
+  const { scaleX, scaleY, margin, width } = chartGeometry;
   const bounds = chartSvg.getBoundingClientRect();
   const pointerX = event.clientX - bounds.left;
   const pointerY = event.clientY - bounds.top;
 
-  // Every hero has the same intervals, so the nearest interval's index is the same for all of them.
-  const referencePoints = state.heroes[0].points;
-  const distanceToPointer = (point) => Math.abs(scaleX(point.middleSeconds) - pointerX);
-  const pointIndex = referencePoints.reduce((closest, point, index) => (distanceToPointer(point) < distanceToPointer(referencePoints[closest]) ? index : closest), 0);
-  const referencePoint = referencePoints[pointIndex];
+  const plotWidth = width - margin.left - margin.right;
+  const pointerMinute = ((pointerX - margin.left) / plotWidth) * (CHART_END_SECONDS / 60);
+  const hoveredMinute = Math.min(CHART_END_SECONDS / 60, Math.max(0, Math.round(pointerMinute)));
+  const hoveredSeconds = hoveredMinute * 60;
   const candidates = visibleHeroes();
   if (candidates.length === 0) return;
-  const distanceToLine = (hero) => Math.abs(scaleY(valueOf(hero, hero.points[pointIndex])) - pointerY);
+  const distanceToLine = (hero) => Math.abs(scaleY(valueAtSeconds(hero, hoveredSeconds)) - pointerY);
   const nearestHero = candidates.reduce((closest, hero) => (distanceToLine(hero) < distanceToLine(closest) ? hero : closest));
 
   const crosshair = document.getElementById("crosshair");
-  crosshair.setAttribute("x1", scaleX(referencePoint.middleSeconds));
-  crosshair.setAttribute("x2", scaleX(referencePoint.middleSeconds));
+  crosshair.setAttribute("x1", scaleX(hoveredSeconds));
+  crosshair.setAttribute("x2", scaleX(hoveredSeconds));
   crosshair.setAttribute("visibility", "visible");
   const nearestIsPicked = state.pickedHeroes.includes(nearestHero);
   const hoveredLine = document.getElementById("hovered-line");
@@ -521,14 +535,13 @@ function showTooltip(event) {
 
   const heading = document.createElement("div");
   heading.className = "tooltip-heading";
-  heading.textContent = `Minutes ${Math.round(referencePoint.intervalStartSeconds / 60)}–${Math.round(referencePoint.seconds / 60)}`;
-  const rows = state.pickedHeroes.map((hero, index) => tooltipRow(hero, PICK_COLORS[index], hero.points[pointIndex]));
-  if (!nearestIsPicked) rows.push(tooltipRow(nearestHero, "var(--ink)", nearestHero.points[pointIndex]));
+  heading.textContent = `Minute ${hoveredMinute}`;
+  const rows = state.pickedHeroes.map((hero, index) => tooltipRow(hero, PICK_COLORS[index], valueAtSeconds(hero, hoveredSeconds)));
+  if (!nearestIsPicked) rows.push(tooltipRow(nearestHero, "var(--ink)", valueAtSeconds(nearestHero, hoveredSeconds)));
   if (state.showGameLengths) {
     const gameLengthNote = document.createElement("div");
     gameLengthNote.className = "tooltip-note";
-    const startMinute = Math.round(referencePoint.intervalStartSeconds / 60);
-    gameLengthNote.textContent = `${formatShareOfGames(state.gameLengths.shareRunningPast(referencePoint.intervalStartSeconds))} of games last past ${startMinute} min`;
+    gameLengthNote.textContent = `${formatShareOfGames(state.gameLengths.shareRunningPast(hoveredSeconds))} of games last past ${hoveredMinute} min`;
     rows.push(gameLengthNote);
   }
   tooltip.replaceChildren(heading, ...rows);
