@@ -28,8 +28,9 @@
   --radius: 7px;
   --radius-large: 10px;
 
-  --page-width: 980px;
-  --gutter: max(20px, 5vw);
+  /* Content width; the gutter sits outside it so wide screens never squeeze the content */
+  --page-width: 1120px;
+  --gutter: clamp(20px, 5vw, 48px);
 }
 
 *,
@@ -59,7 +60,7 @@ a {
 /* Layout */
 
 .page {
-  max-width: var(--page-width);
+  max-width: calc(var(--page-width) + 2 * var(--gutter));
   margin: 0 auto;
   padding: 0 var(--gutter);
 }
@@ -293,9 +294,11 @@ p {
   color: var(--ink-soft);
 }
 
+/* space-between puts the chips on the right while they share a row, and on the left once they wrap below */
 .chart-controls {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
   gap: 10px 16px;
   margin: 18px 0 4px;
@@ -355,7 +358,6 @@ p {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-left: auto;
 }
 
 .toggle-chip {
