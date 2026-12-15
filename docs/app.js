@@ -265,15 +265,19 @@ function svgElement(tagName, attributes = {}, textContent = null) {
 }
 
 // Points sit at interval midpoints; the first and last segments continue at their slope to the chart's edges.
-function lineCoordinates(hero, valueAt, scaleX, scaleY) {
-  const middleCoordinates = hero.points.map((point) => [scaleX(point.middleSeconds), scaleY(valueAt(point))]);
-  const extendTo = (targetX, [anchorX, anchorY], [neighbourX, neighbourY]) =>
-    [targetX, anchorY + ((anchorY - neighbourY) / (anchorX - neighbourX)) * (targetX - anchorX)];
+function extendedLine(hero, valueAt) {
+  const middlePoints = hero.points.map((point) => [point.middleSeconds, valueAt(point)]);
+  const extendTo = (targetSeconds, [anchorSeconds, anchorValue], [neighbourSeconds, neighbourValue]) =>
+    [targetSeconds, anchorValue + ((anchorValue - neighbourValue) / (anchorSeconds - neighbourSeconds)) * (targetSeconds - anchorSeconds)];
   return [
-    extendTo(scaleX(hero.points[0].intervalStartSeconds), middleCoordinates[0], middleCoordinates[1]),
-    ...middleCoordinates,
-    extendTo(scaleX(hero.points.at(-1).seconds), middleCoordinates.at(-1), middleCoordinates.at(-2)),
+    extendTo(hero.points[0].intervalStartSeconds, middlePoints[0], middlePoints[1]),
+    ...middlePoints,
+    extendTo(hero.points.at(-1).seconds, middlePoints.at(-1), middlePoints.at(-2)),
   ];
+}
+
+function lineCoordinates(hero, valueAt, scaleX, scaleY) {
+  return extendedLine(hero, valueAt).map(([seconds, value]) => [scaleX(seconds), scaleY(value)]);
 }
 
 function pathThrough(coordinates) {
@@ -299,7 +303,15 @@ function drawChart() {
 
   // Symmetric around zero and scaled to the drawn lines, so hiding other heroes zooms in on the picked ones.
   const scaledHeroes = visibleHeroes().length > 0 ? visibleHeroes() : state.heroes;
-  const largestValue = Math.max(...scaledHeroes.flatMap((hero) => hero.points.map((point) => Math.abs(valueOf(hero, point)))));
+  const showRanges = state.pickedHeroes.length <= MAX_HEROES_WITH_RANGE;
+  const drawnValueFunctions = (hero) => {
+    const lineValue = (point) => valueOf(hero, point);
+    if (!showRanges || !state.pickedHeroes.includes(hero)) return [lineValue];
+    return [lineValue, (point) => lineValue(point) + 1.96 * standardErrorOf(point), (point) => lineValue(point) - 1.96 * standardErrorOf(point)];
+  };
+  const largestValue = Math.max(
+    ...scaledHeroes.flatMap((hero) => drawnValueFunctions(hero).flatMap((valueAt) => extendedLine(hero, valueAt).map(([, value]) => Math.abs(value)))),
+  );
   const verticalExtent = largestValue * 1.1;
   const scaleX = (seconds) => margin.left + (seconds / CHART_END_SECONDS) * (width - margin.left - margin.right);
   const scaleY = (value) => margin.top + ((verticalExtent - value) / (2 * verticalExtent)) * (height - margin.top - margin.bottom);
@@ -318,7 +330,6 @@ function drawChart() {
     }
   }
 
-  const showRanges = state.pickedHeroes.length <= MAX_HEROES_WITH_RANGE;
   state.pickedHeroes.forEach((hero, index) => {
     const color = PICK_COLORS[index];
     if (showRanges) {
