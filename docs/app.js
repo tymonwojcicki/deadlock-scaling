@@ -323,10 +323,15 @@ function drawChart() {
   drawGrid(scaleX, scaleY, verticalExtent, margin, width, height, isNarrow);
 
   const heroCoordinates = (hero, valueAt = (point) => valueOf(hero, point)) => lineCoordinates(hero, valueAt, scaleX, scaleY);
+  const plotClip = svgElement("clipPath", { id: "plot-clip" });
+  plotClip.append(svgElement("rect", { x: margin.left - 2, y: margin.top, width: width - margin.left - margin.right + 4, height: height - margin.top - margin.bottom }));
+  const plotArea = svgElement("g", { "clip-path": "url(#plot-clip)" });
+  chartSvg.append(svgElement("defs"), plotArea);
+  chartSvg.querySelector("defs").append(plotClip);
 
   if (state.showOtherHeroes) {
     for (const hero of state.heroes) {
-      if (!state.pickedHeroes.includes(hero)) chartSvg.append(svgElement("path", { d: pathThrough(heroCoordinates(hero)), class: "other-hero-line" }));
+      if (!state.pickedHeroes.includes(hero)) plotArea.append(svgElement("path", { d: pathThrough(heroCoordinates(hero)), class: "other-hero-line" }));
     }
   }
 
@@ -335,9 +340,9 @@ function drawChart() {
     if (showRanges) {
       const upper = heroCoordinates(hero, (point) => valueOf(hero, point) + 1.96 * standardErrorOf(point));
       const lower = heroCoordinates(hero, (point) => valueOf(hero, point) - 1.96 * standardErrorOf(point)).reverse();
-      chartSvg.append(svgElement("path", { d: `${pathThrough(upper)}${pathThrough(lower).replace("M", "L")}Z`, fill: color, class: "likely-range" }));
+      plotArea.append(svgElement("path", { d: `${pathThrough(upper)}${pathThrough(lower).replace("M", "L")}Z`, fill: color, class: "likely-range" }));
     }
-    chartSvg.append(svgElement("path", { d: pathThrough(heroCoordinates(hero)), stroke: color, class: "picked-hero-line" }));
+    plotArea.append(svgElement("path", { d: pathThrough(heroCoordinates(hero)), stroke: color, class: "picked-hero-line" }));
     if (hasClearPeak(hero)) {
       const peak = peakPoint(hero);
       chartSvg.append(svgElement("circle", { cx: scaleX(peak.middleSeconds), cy: scaleY(valueOf(hero, peak)), r: 5.5, stroke: color, class: "peak-marker" }));
@@ -350,7 +355,7 @@ function drawChart() {
   }
   chartSvg.append(
     svgElement("line", { id: "crosshair", y1: margin.top, y2: height - margin.bottom, class: "crosshair", visibility: "hidden" }),
-    svgElement("path", { id: "hovered-line", class: "hovered-line", visibility: "hidden" }),
+    svgElement("path", { id: "hovered-line", class: "hovered-line", visibility: "hidden", "clip-path": "url(#plot-clip)" }),
   );
 }
 
