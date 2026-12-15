@@ -27,8 +27,8 @@ const HEROES_PER_MATCH = 12;
 // The tallest game length bar reaches this share of the plot height, so the bars stay a backdrop.
 const GAME_LENGTH_BAR_HEIGHT_SHARE = 0.3;
 
-// heavy: the overall shape; light: only what sampling noise explains is removed; off: the measured values.
-const SMOOTHING_LEVELS = { heavy: "Smooth", light: "Detailed", off: "Raw data" };
+// heavy: the overall shape; off: the measured values.
+const SMOOTHING_LEVELS = { heavy: "Smooth", off: "Raw data" };
 
 
 const state = {
@@ -132,7 +132,7 @@ function addUsualStrength(hero) {
 // ---------- Smoothing ----------
 // Weighted Whittaker smoother: minimizes sum((raw - smooth)^2 / standardError^2) + penalty * sum(curvature^2).
 // Precise points stay close to their raw value; noisy late points lean on their neighbours. One penalty for all
-// heroes per level: "heavy" targets a fixed simplicity, "light" minimizes the unbiased risk estimate.
+// heroes, chosen to give a fixed simplicity.
 
 function invertMatrix(matrix) {
   const size = matrix.length;
@@ -183,10 +183,7 @@ function smoothCurve(rawValues, standardErrors, curvaturePenalty, penaltyWeight)
   // Var(smooth) = M^-1 W M^-1 for M = W + penalty, because the raw values have variance W^-1.
   const smoothedStandardErrors = systemInverse.map((row) => Math.sqrt(row.reduce((sum, value, column) => sum + value * value * weights[column], 0)));
   const effectiveParameterCount = systemInverse.reduce((sum, row, index) => sum + row[index] * weights[index], 0);
-  const weightedResidualSum = rawValues.reduce((sum, value, index) => sum + weights[index] * (value - smoothedValues[index]) ** 2, 0);
-  // Unbiased risk estimate (Mallows' Cp with the known standard errors): low when noise is removed but signal is kept.
-  const unbiasedRiskEstimate = weightedResidualSum - rawValues.length + 2 * effectiveParameterCount;
-  return { smoothedValues, smoothedStandardErrors, effectiveParameterCount, unbiasedRiskEstimate };
+  return { smoothedValues, smoothedStandardErrors, effectiveParameterCount };
 }
 
 function addSmoothedStrength(heroes) {
@@ -197,16 +194,12 @@ function addSmoothedStrength(heroes) {
 
   const distanceFromSimpleShape = (fits) =>
     Math.abs(fits.reduce((sum, fit) => sum + fit.effectiveParameterCount, 0) / fits.length - SMOOTH_EFFECTIVE_PARAMETER_COUNT);
-  const totalRisk = (fits) => fits.reduce((sum, fit) => sum + fit.unbiasedRiskEstimate, 0);
   const heavyFits = fitsByPenalty.reduce((best, fits) => (distanceFromSimpleShape(fits) < distanceFromSimpleShape(best) ? fits : best));
-  const lightFits = fitsByPenalty.reduce((best, fits) => (totalRisk(fits) < totalRisk(best) ? fits : best));
 
   heroes.forEach((hero, heroIndex) => {
     hero.points.forEach((point, index) => {
       point.heavyStrength = heavyFits[heroIndex].smoothedValues[index];
       point.heavyStandardError = heavyFits[heroIndex].smoothedStandardErrors[index];
-      point.lightStrength = lightFits[heroIndex].smoothedValues[index];
-      point.lightStandardError = lightFits[heroIndex].smoothedStandardErrors[index];
     });
   });
 }
@@ -215,13 +208,11 @@ function addSmoothedStrength(heroes) {
 
 function strengthOf(point, smoothing = state.smoothing) {
   if (smoothing === "heavy") return point.heavyStrength;
-  if (smoothing === "light") return point.lightStrength;
   return point.strength;
 }
 
 function standardErrorOf(point, smoothing = state.smoothing) {
   if (smoothing === "heavy") return point.heavyStandardError;
-  if (smoothing === "light") return point.lightStandardError;
   return point.strengthStandardError;
 }
 
