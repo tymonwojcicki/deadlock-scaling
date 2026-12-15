@@ -273,7 +273,7 @@ function drawChart() {
   const width = chartSvg.clientWidth;
   const height = chartSvg.clientHeight;
   const isNarrow = width < 560;
-  const margin = { top: 34, right: isNarrow ? 12 : 120, bottom: 30, left: 66 };
+  const margin = { top: 30, right: isNarrow ? 12 : 120, bottom: 30, left: 66 };
 
   // Symmetric around zero and scaled to the drawn lines, so hiding other heroes zooms in on the picked ones.
   const scaledHeroes = visibleHeroes().length > 0 ? visibleHeroes() : state.heroes;
@@ -316,7 +316,10 @@ function drawChart() {
   });
 
   if (!isNarrow) drawLineLabels(scaleX, scaleY);
-  if (state.showGameLengths) drawAverageGameLength(scaleX, margin, height);
+  if (state.showGameLengths) {
+    drawAverageGameLength(scaleX, margin, height);
+    drawGameLengthCaption(scaleX, margin, width, height);
+  }
   chartSvg.append(
     svgElement("line", { id: "crosshair", y1: margin.top, y2: height - margin.bottom, class: "crosshair", visibility: "hidden" }),
     svgElement("path", { id: "hovered-line", class: "hovered-line", visibility: "hidden" }),
@@ -336,20 +339,37 @@ function drawPhaseBands(scaleX, margin, height) {
 
 // Bars along the bottom of the plot: how many games end in each interval, as a share per minute so that
 // 3- and 5-minute intervals compare fairly.
-function drawGameLengthBars(scaleX, margin, height) {
+function gameLengthBarRectangles(scaleX, margin, height) {
   const plotBottom = height - margin.bottom;
   const drawnIntervals = state.gameLengths.intervals.filter((interval) => interval.endSeconds <= CHART_END_SECONDS);
   const sharePerMinute = (interval) => interval.endedShare / ((interval.endSeconds - interval.startSeconds) / 60);
   const largestSharePerMinute = Math.max(...drawnIntervals.map(sharePerMinute));
   const tallestBarHeight = GAME_LENGTH_BAR_HEIGHT_SHARE * (plotBottom - margin.top);
-  let tallestBar = null;
-  for (const interval of drawnIntervals) {
+  return drawnIntervals.map((interval) => {
     const barHeight = (sharePerMinute(interval) / largestSharePerMinute) * tallestBarHeight;
-    const bar = { x: scaleX(interval.startSeconds) + 1, width: scaleX(interval.endSeconds) - scaleX(interval.startSeconds) - 2, y: plotBottom - barHeight, height: barHeight };
-    chartSvg.append(svgElement("rect", { ...bar, class: "game-length-bar" }));
-    if (!tallestBar || bar.height > tallestBar.height) tallestBar = bar;
+    return {
+      startSeconds: interval.startSeconds,
+      x: scaleX(interval.startSeconds) + 1,
+      width: scaleX(interval.endSeconds) - scaleX(interval.startSeconds) - 2,
+      y: plotBottom - barHeight,
+      height: barHeight,
+    };
+  });
+}
+
+function drawGameLengthBars(scaleX, margin, height) {
+  for (const { x, y, width, height: barHeight } of gameLengthBarRectangles(scaleX, margin, height)) {
+    chartSvg.append(svgElement("rect", { x, y, width, height: barHeight, class: "game-length-bar" }));
   }
-  chartSvg.append(svgElement("text", { x: tallestBar.x + tallestBar.width / 2, y: tallestBar.y - 6, "text-anchor": "middle", class: "game-length-caption" }, "Game duration distribution"));
+}
+
+function drawGameLengthCaption(scaleX, margin, width, height) {
+  const captionRight = width - margin.right;
+  const caption = svgElement("text", { x: captionRight, y: 0, "text-anchor": "end", class: "game-length-caption" }, "Game duration distribution");
+  chartSvg.append(caption);
+  const captionLeft = captionRight - caption.getComputedTextLength();
+  const barsUnderCaption = gameLengthBarRectangles(scaleX, margin, height).filter((bar) => bar.x + bar.width > captionLeft);
+  caption.setAttribute("y", Math.min(...barsUnderCaption.map((bar) => bar.y)) - 8);
 }
 
 function drawAverageGameLength(scaleX, margin, height) {

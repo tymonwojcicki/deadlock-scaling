@@ -117,7 +117,7 @@ p {
 }
 
 .masthead {
-  padding-block: 40px 8px;
+  padding-block: 40px 0;
 }
 
 .masthead h1 {
@@ -125,7 +125,7 @@ p {
 }
 
 .compare {
-  padding-block: 16px 40px;
+  padding-block: 12px 40px;
 }
 
 /* Below the chart, so the picker is set larger than the chips around the chart to stay easy to find */
@@ -269,7 +269,7 @@ p {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 16px;
-  margin: 16px 0 20px;
+  margin: 12px 0 4px;
   padding-right: var(--plot-right-inset, 0px);
 }
 
@@ -365,10 +365,15 @@ p {
 }
 
 .toggle-chip input:checked + span {
-  border-color: var(--ink-soft);
-  background: var(--surface);
-  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
   font-weight: 600;
+}
+
+.toggle-chip input:not(:checked) + span {
+  border-style: dashed;
+  border-color: var(--ink-soft);
 }
 
 .toggle-chip input:checked + span::before {
@@ -466,6 +471,10 @@ p {
 .game-length-caption {
   font-size: 13px;
   fill: var(--ink-soft);
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 .average-length-line {
