@@ -117,15 +117,44 @@ p {
 }
 
 .masthead {
-  padding-block: 40px 0;
+  padding-block: 28px 0;
 }
 
-.masthead h1 {
+.site-name {
   margin: 0;
+  font: 700 18px/1.2 var(--font-display);
+  letter-spacing: -0.01em;
 }
 
 .compare {
-  padding-block: 12px 40px;
+  padding-block: 20px 40px;
+}
+
+.chart-title {
+  margin: 0 0 6px;
+  font-size: clamp(26px, 4.5vw, 36px);
+}
+
+.chart-subtitle {
+  max-width: none;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.chart-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.chart-footer p {
+  margin: 0;
 }
 
 /* Below the chart, so the picker is set larger than the chips around the chart to stay easy to find */
@@ -269,7 +298,7 @@ p {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 16px;
-  margin: 12px 0 4px;
+  margin: 18px 0 4px;
   padding-right: var(--plot-right-inset, 0px);
 }
 
@@ -414,9 +443,8 @@ p {
   }
 }
 
-.axis-title {
-  font-size: 13px;
-  fill: var(--ink-soft);
+.tick-unit {
+  font-size: 12px;
 }
 
 .chart {
@@ -559,7 +587,7 @@ p {
 
 @media (max-width: 640px) {
   .masthead {
-    padding-block: 24px 0;
+    padding-block: 20px 0;
   }
 }
 

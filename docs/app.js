@@ -22,6 +22,11 @@ const MAX_HEROES_WITH_RANGE = 3;
 const MAX_SUGGESTIONS = 8;
 const MINIMUM_LABEL_GAP_PIXELS = 18;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+const CHART_SUBTITLES = {
+  self: "Win rate removed: above zero, stronger than its win rate suggests; below zero, weaker.",
+  field: "Win rate included: above zero, its team pulls ahead; below zero, it falls behind.",
+};
+const STRENGTH_UNIT = "pts/min";
 // Every match counts for six heroes on each team, so summing hero games over-counts matches twelve times.
 const HEROES_PER_MATCH = 12;
 // The tallest game length bar reaches this share of the plot height, so the bars stay a backdrop.
@@ -279,7 +284,7 @@ function drawChart() {
   const width = chartSvg.clientWidth;
   const height = chartSvg.clientHeight;
   const isNarrow = width < 560;
-  const margin = { top: 30, right: isNarrow ? 12 : 120, bottom: 30, left: 66 };
+  const margin = { top: 30, right: isNarrow ? 12 : 120, bottom: 30, left: 52 };
 
   // Symmetric around zero and scaled to the drawn lines, so hiding other heroes zooms in on the picked ones.
   const scaledHeroes = visibleHeroes().length > 0 ? visibleHeroes() : state.heroes;
@@ -295,7 +300,6 @@ function drawChart() {
   drawPhaseBands(scaleX, margin, height);
   if (state.showGameLengths) drawGameLengthBars(scaleX, margin, height);
   drawGrid(scaleX, scaleY, verticalExtent, margin, width, height, isNarrow);
-  drawVerticalAxisTitle(margin, height);
 
   const heroCoordinates = (hero, valueAt = (point) => valueOf(hero, point)) =>
     hero.points.map((point) => [scaleX(point.middleSeconds), scaleY(valueAt(point))]);
@@ -386,12 +390,7 @@ function drawAverageGameLength(scaleX, margin, height) {
   );
 }
 
-function drawVerticalAxisTitle(margin, height) {
-  const middleY = (margin.top + height - margin.bottom) / 2;
-  chartSvg.append(svgElement("text", {
-    x: 0, y: 0, transform: `translate(13, ${middleY}) rotate(-90)`, "text-anchor": "middle", class: "axis-title",
-  }, "Win chance gained per minute (%)"));
-}
+
 
 // "62%" of games, or "<1%" for the long tail.
 function formatShareOfGames(share) {
@@ -417,11 +416,16 @@ function formatStrength(fraction) {
 function drawGrid(scaleX, scaleY, verticalExtent, margin, width, height, isNarrow) {
   const step = niceGridStep(2 * verticalExtent);
   // integer steps avoid floating-point drift in the grid values
-  for (let stepIndex = Math.ceil(-verticalExtent / step); stepIndex * step <= verticalExtent; stepIndex += 1) {
+  const topStepIndex = Math.floor(verticalExtent / step);
+  for (let stepIndex = Math.ceil(-verticalExtent / step); stepIndex <= topStepIndex; stepIndex += 1) {
     const value = stepIndex * step;
+    const tickLabel = svgElement("text", { x: margin.left - 8, y: scaleY(value) + 4, "text-anchor": "end", class: "tick-label" }, formatStrength(value));
+    if (stepIndex === topStepIndex) {
+      tickLabel.append(svgElement("tspan", { x: margin.left - 8, dy: "1.25em", class: "tick-unit" }, STRENGTH_UNIT));
+    }
     chartSvg.append(
       svgElement("line", { x1: margin.left, x2: width - margin.right, y1: scaleY(value), y2: scaleY(value), class: stepIndex === 0 ? "zero-line" : "grid-line" }),
-      svgElement("text", { x: margin.left - 8, y: scaleY(value) + 4, "text-anchor": "end", class: "tick-label" }, formatStrength(value)),
+      tickLabel,
     );
   }
   const minuteStep = isNarrow ? 15 : 10;
@@ -548,6 +552,7 @@ function fitSearchWidthToText() {
 }
 
 function render() {
+  document.getElementById("chart-subtitle").textContent = CHART_SUBTITLES[state.baseline];
   renderPickedHeroes();
   hideTooltip();
   drawChart();
