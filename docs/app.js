@@ -684,8 +684,8 @@ function bindEvents() {
       render();
     });
   }
-  document.getElementById("smoothing-select").addEventListener("change", (event) => {
-    state.smoothing = event.target.value;
+  document.getElementById("smoothing-checkbox").addEventListener("change", (event) => {
+    state.smoothing = event.target.checked ? "heavy" : "off";
     render();
   });
   document.getElementById("other-heroes-checkbox").addEventListener("change", (event) => {

@@ -281,72 +281,90 @@ p {
   outline-offset: 2px;
 }
 
-.select-control select {
-  min-height: 40px;
-  padding: 0 10px;
-  border: 1.5px solid var(--ink-soft);
-  border-radius: 20px;
-  background: var(--ground);
-  color: var(--ink);
-  font: 15px var(--font-body);
+/* Display settings: small on/off chips, quieter than the win rate toggle because they only change what is drawn */
+.display-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
 }
 
-/* On/off switch: a checkbox drawn as a sliding track */
-.switch-control {
+.toggle-chip {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  font-size: 15px;
-  cursor: pointer;
 }
 
-.switch-control input {
+.toggle-chip input {
   position: absolute;
   opacity: 0;
 }
 
-.switch-track {
-  position: relative;
-  width: 42px;
-  height: 24px;
-  border-radius: 12px;
-  background: var(--rule);
-  box-shadow: inset 0 0 0 1.5px var(--ink-soft);
-  transition: background 150ms;
-}
-
-.switch-track::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
+.toggle-chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px 0 12px;
+  border: 1.5px solid var(--rule);
+  border-radius: 18px;
   background: var(--ground);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
-  transition: transform 150ms;
+  color: var(--ink-soft);
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
 }
 
-.switch-control input:checked + .switch-track {
-  background: var(--ink);
-  box-shadow: none;
+/* A check mark that grows in from nothing when the chip turns on */
+.toggle-chip span::before {
+  content: "";
+  width: 0;
+  height: 7px;
+  margin-right: 0;
+  border-bottom: 2px solid currentColor;
+  border-left: 2px solid currentColor;
+  transform: translateY(-2px) rotate(-45deg) scale(0);
+  transition: width 160ms ease-out, margin-right 160ms ease-out, transform 160ms ease-out;
 }
 
-.switch-control input:checked + .switch-track::after {
-  transform: translateX(18px);
+.toggle-chip input:checked + span {
+  border-color: var(--ink-soft);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
 }
 
-.switch-control input:focus-visible + .switch-track {
+.toggle-chip input:checked + span::before {
+  width: 12px;
+  margin-right: 7px;
+  transform: translateY(-2px) rotate(-45deg) scale(1);
+}
+
+.toggle-chip input:focus-visible + span {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
+/* Every control gives a little under the pointer */
+.baseline-toggle span,
+.toggle-chip span {
+  transform-origin: center;
+}
+
+.baseline-toggle span {
+  transition: background 160ms ease-out, color 160ms ease-out, transform 120ms ease-out;
+}
+
+.toggle-chip span {
+  transition: background 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out, transform 120ms ease-out;
+}
+
+.baseline-toggle label:active span,
+.toggle-chip:active span {
+  transform: scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .switch-track,
-  .switch-track::after {
+  .baseline-toggle span,
+  .toggle-chip span,
+  .toggle-chip span::before {
     transition: none;
   }
 }

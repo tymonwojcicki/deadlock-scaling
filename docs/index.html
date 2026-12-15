@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
   <header class="masthead page">
@@ -37,23 +37,11 @@
           <label><input type="radio" name="baseline" value="self" checked><span>Win rate adjusted</span></label>
           <label><input type="radio" name="baseline" value="field"><span>Not adjusted</span></label>
         </fieldset>
-        <label class="select-control">
-          <span class="visually-hidden">Line style</span>
-          <select id="smoothing-select">
-            <option value="heavy" selected>Smooth</option>
-            <option value="off">Raw data</option>
-          </select>
-        </label>
-        <label class="switch-control">
-          <input type="checkbox" role="switch" id="other-heroes-checkbox" checked>
-          <span class="switch-track" aria-hidden="true"></span>
-          <span>All hero curves in the background</span>
-        </label>
-        <label class="switch-control">
-          <input type="checkbox" role="switch" id="game-lengths-checkbox" checked>
-          <span class="switch-track" aria-hidden="true"></span>
-          <span>When games end</span>
-        </label>
+        <div class="display-toggles">
+          <label class="toggle-chip"><input type="checkbox" id="smoothing-checkbox" checked><span>Smooth lines</span></label>
+          <label class="toggle-chip"><input type="checkbox" id="other-heroes-checkbox" checked><span>Other heroes</span></label>
+          <label class="toggle-chip"><input type="checkbox" id="game-lengths-checkbox" checked><span>Game duration</span></label>
+        </div>
       </div>
 
       <p class="axis-title" aria-hidden="true">Win chance gained per minute (%)</p>
@@ -78,6 +66,6 @@
     <p>Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
   </footer>
 
-  <script src="app.js?v=19"></script>
+  <script src="app.js?v=20"></script>
 </body>
 </html>
