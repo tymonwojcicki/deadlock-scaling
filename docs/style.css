@@ -307,7 +307,9 @@ p {
   justify-content: space-between;
   align-items: center;
   gap: 10px 16px;
-  margin: 18px 0 4px;
+  margin: 18px 0 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .baseline-toggle {
