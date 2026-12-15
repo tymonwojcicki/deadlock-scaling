@@ -471,10 +471,6 @@ p {
 .game-length-caption {
   font-size: 13px;
   fill: var(--ink-soft);
-  paint-order: stroke;
-  stroke: var(--ground);
-  stroke-width: 4px;
-  stroke-linejoin: round;
 }
 
 .average-length-line {

@@ -26,6 +26,8 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const HEROES_PER_MATCH = 12;
 // The tallest game length bar reaches this share of the plot height, so the bars stay a backdrop.
 const GAME_LENGTH_BAR_HEIGHT_SHARE = 0.3;
+const GAME_LENGTH_CAPTION_BOTTOM_GAP = 8;
+const GAME_LENGTH_CAPTION_HEIGHT = 18;
 
 // heavy: the overall shape; off: the measured values.
 const SMOOTHING_LEVELS = { heavy: "Smooth", off: "Raw data" };
@@ -318,7 +320,7 @@ function drawChart() {
   if (!isNarrow) drawLineLabels(scaleX, scaleY);
   if (state.showGameLengths) {
     drawAverageGameLength(scaleX, margin, height);
-    drawGameLengthCaption(scaleX, margin, width, height);
+    drawGameLengthCaption(scaleX, margin, height);
   }
   chartSvg.append(
     svgElement("line", { id: "crosshair", y1: margin.top, y2: height - margin.bottom, class: "crosshair", visibility: "hidden" }),
@@ -363,19 +365,20 @@ function drawGameLengthBars(scaleX, margin, height) {
   }
 }
 
-function drawGameLengthCaption(scaleX, margin, width, height) {
-  const captionRight = width - margin.right;
-  const caption = svgElement("text", { x: captionRight, y: 0, "text-anchor": "end", class: "game-length-caption" }, "Game duration distribution");
-  chartSvg.append(caption);
-  const captionLeft = captionRight - caption.getComputedTextLength();
-  const barsUnderCaption = gameLengthBarRectangles(scaleX, margin, height).filter((bar) => bar.x + bar.width > captionLeft);
-  caption.setAttribute("y", Math.min(...barsUnderCaption.map((bar) => bar.y)) - 8);
+function gameLengthCaptionBaseline(margin, height) {
+  return height - margin.bottom - GAME_LENGTH_CAPTION_BOTTOM_GAP;
+}
+
+function drawGameLengthCaption(scaleX, margin, height) {
+  chartSvg.append(svgElement("text", {
+    x: scaleX(state.gameLengths.averageSeconds), y: gameLengthCaptionBaseline(margin, height), "text-anchor": "middle", class: "game-length-caption",
+  }, "Game duration distribution"));
 }
 
 function drawAverageGameLength(scaleX, margin, height) {
   const x = scaleX(state.gameLengths.averageSeconds);
   chartSvg.append(
-    svgElement("line", { x1: x, x2: x, y1: margin.top, y2: height - margin.bottom, class: "average-length-line" }),
+    svgElement("line", { x1: x, x2: x, y1: margin.top, y2: gameLengthCaptionBaseline(margin, height) - GAME_LENGTH_CAPTION_HEIGHT, class: "average-length-line" }),
   );
 }
 
