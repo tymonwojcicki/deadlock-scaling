@@ -264,14 +264,15 @@ function svgElement(tagName, attributes = {}, textContent = null) {
   return element;
 }
 
-// Each value covers its whole interval, so the line runs flat from the first interval's start and to the last interval's end.
+// Points sit at interval midpoints; the first and last segments continue at their slope to the chart's edges.
 function lineCoordinates(hero, valueAt, scaleX, scaleY) {
-  const firstPoint = hero.points[0];
-  const lastPoint = hero.points.at(-1);
+  const middleCoordinates = hero.points.map((point) => [scaleX(point.middleSeconds), scaleY(valueAt(point))]);
+  const extendTo = (targetX, [anchorX, anchorY], [neighbourX, neighbourY]) =>
+    [targetX, anchorY + ((anchorY - neighbourY) / (anchorX - neighbourX)) * (targetX - anchorX)];
   return [
-    [scaleX(firstPoint.intervalStartSeconds), scaleY(valueAt(firstPoint))],
-    ...hero.points.map((point) => [scaleX(point.middleSeconds), scaleY(valueAt(point))]),
-    [scaleX(lastPoint.seconds), scaleY(valueAt(lastPoint))],
+    extendTo(scaleX(hero.points[0].intervalStartSeconds), middleCoordinates[0], middleCoordinates[1]),
+    ...middleCoordinates,
+    extendTo(scaleX(hero.points.at(-1).seconds), middleCoordinates.at(-1), middleCoordinates.at(-2)),
   ];
 }
 
@@ -442,7 +443,7 @@ function drawLineLabels(scaleX, scaleY, margin, width, height) {
   const plotRight = width - margin.right;
   const labels = state.pickedHeroes
     .map((hero, index) => {
-      const lineEndY = scaleY(valueOf(hero, hero.points.at(-1)));
+      const lineEndY = lineCoordinates(hero, (point) => valueOf(hero, point), scaleX, scaleY).at(-1)[1];
       return { name: hero.name, color: PICK_COLORS[index], lineEndY, labelY: lineEndY };
     })
     .sort((first, second) => first.lineEndY - second.lineEndY);
