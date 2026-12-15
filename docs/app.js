@@ -282,6 +282,8 @@ function drawChart() {
   const scaleX = (seconds) => margin.left + (seconds / CHART_END_SECONDS) * (width - margin.left - margin.right);
   const scaleY = (value) => margin.top + ((verticalExtent - value) / (2 * verticalExtent)) * (height - margin.top - margin.bottom);
   chartGeometry = { scaleX, scaleY, margin, width, height };
+  // The controls above end where the plot ends, not where the hero name labels end.
+  document.querySelector(".compare").style.setProperty("--plot-right-inset", `${margin.right}px`);
 
   chartSvg.replaceChildren();
   drawPhaseBands(scaleX, margin, height);
