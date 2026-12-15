@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=32">
+  <link rel="stylesheet" href="style.css?v=33">
 </head>
 <body>
   <header class="masthead page">
@@ -32,22 +32,24 @@
         </div>
       </div>
 
-      <div class="chart" id="chart">
-        <svg id="chart-svg" role="img" aria-label="Strength of the picked heroes over the first 60 minutes"></svg>
-        <div class="tooltip" id="tooltip" hidden></div>
-      </div>
-
-      <div class="pick-row">
-        <div class="hero-search">
-          <label for="hero-search-input" class="visually-hidden">Add a hero</label>
-          <div class="hero-search-field">
-            <input id="hero-search-input" type="text" role="combobox" placeholder="Add a hero"
-                   aria-autocomplete="list" aria-expanded="false" aria-controls="hero-suggestions"
-                   autocomplete="off" autocapitalize="words" spellcheck="false">
-            <ul id="hero-suggestions" class="hero-suggestions" role="listbox" aria-label="Matching heroes" hidden></ul>
-          </div>
+      <div class="chart-panel">
+        <div class="chart" id="chart">
+          <svg id="chart-svg" role="img" aria-label="Strength of the picked heroes over the first 60 minutes"></svg>
+          <div class="tooltip" id="tooltip" hidden></div>
         </div>
-        <div id="picked-heroes" class="picked-heroes"></div>
+
+        <div class="pick-row">
+          <div class="hero-search">
+            <label for="hero-search-input" class="visually-hidden">Add a hero</label>
+            <div class="hero-search-field">
+              <input id="hero-search-input" type="text" role="combobox" placeholder="Add a hero"
+                     aria-autocomplete="list" aria-expanded="false" aria-controls="hero-suggestions"
+                     autocomplete="off" autocapitalize="words" spellcheck="false">
+              <ul id="hero-suggestions" class="hero-suggestions" role="listbox" aria-label="Matching heroes" hidden></ul>
+            </div>
+          </div>
+          <div id="picked-heroes" class="picked-heroes"></div>
+        </div>
       </div>
 
       <p class="load-error" id="load-error" hidden></p>

@@ -307,9 +307,13 @@ p {
   justify-content: space-between;
   align-items: center;
   gap: 10px 16px;
-  margin: 18px 0 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--rule);
+  margin: 18px 0 14px;
+}
+
+.chart-panel {
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-large);
 }
 
 .baseline-toggle {
@@ -597,6 +601,10 @@ p {
 @media (max-width: 640px) {
   .masthead {
     padding-block: 20px 0;
+  }
+
+  .chart-panel {
+    padding: 14px 10px;
   }
 }
 
