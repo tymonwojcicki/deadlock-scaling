@@ -499,6 +499,19 @@ function renderPickedHeroes() {
   });
   document.getElementById("picked-heroes").replaceChildren(...chips);
   heroSearchInput.placeholder = state.pickedHeroes.length >= MAX_PICKED_HEROES ? "Swap in a hero" : "Add hero";
+  fitSearchWidthToText();
+}
+
+// The search box is as wide as its placeholder, so no empty space trails the words; it grows if typed text is
+// longer, and never shrinks below the placeholder, so it does not jump on the first keystroke.
+const textMeasuringContext = document.createElement("canvas").getContext("2d");
+
+function fitSearchWidthToText() {
+  const inputStyle = getComputedStyle(heroSearchInput);
+  textMeasuringContext.font = `${inputStyle.fontWeight} ${inputStyle.fontSize} ${inputStyle.fontFamily}`;
+  const textWidth = Math.max(...[heroSearchInput.placeholder, heroSearchInput.value].map((text) => textMeasuringContext.measureText(text).width));
+  const horizontalPadding = parseFloat(inputStyle.paddingLeft) + parseFloat(inputStyle.paddingRight);
+  heroSearchInput.style.width = `${Math.ceil(textWidth + horizontalPadding)}px`;
 }
 
 function render() {
@@ -609,7 +622,12 @@ function chooseSuggestedHero(hero) {
 }
 
 function bindHeroSearch() {
-  heroSearchInput.addEventListener("input", renderHeroSuggestions);
+  heroSearchInput.addEventListener("input", () => {
+    fitSearchWidthToText();
+    renderHeroSuggestions();
+  });
+  // The web font can arrive after the first measurement; measure again once it has.
+  document.fonts.ready.then(fitSearchWidthToText);
   heroSearchInput.addEventListener("focus", renderHeroSuggestions);
   heroSearchInput.addEventListener("blur", () => setSuggestionsOpen(false));
 
@@ -629,7 +647,10 @@ function bindHeroSearch() {
         chooseSuggestedHero(activeHero);
       }
     } else if (event.key === "Escape") {
-      if (heroSuggestionList.hidden) heroSearchInput.value = "";
+      if (heroSuggestionList.hidden) {
+        heroSearchInput.value = "";
+        fitSearchWidthToText();
+      }
       setSuggestionsOpen(false);
     }
   });
