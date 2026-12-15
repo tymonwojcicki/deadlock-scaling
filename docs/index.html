@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
   <header class="masthead page">
@@ -18,19 +18,6 @@
   <main>
     <section class="compare page" aria-labelledby="compare-title">
       <h2 class="visually-hidden" id="compare-title">Compare heroes</h2>
-      <div class="pick-row">
-        <div id="picked-heroes" class="picked-heroes"></div>
-        <div class="hero-search">
-          <label for="hero-search-input" class="visually-hidden">Add a hero</label>
-          <div class="hero-search-field">
-            <input id="hero-search-input" type="text" role="combobox" placeholder="Add a hero"
-                   aria-autocomplete="list" aria-expanded="false" aria-controls="hero-suggestions"
-                   autocomplete="off" autocapitalize="words" spellcheck="false">
-            <ul id="hero-suggestions" class="hero-suggestions" role="listbox" aria-label="Matching heroes" hidden></ul>
-          </div>
-        </div>
-      </div>
-
       <div class="chart-controls">
         <fieldset class="baseline-toggle">
           <legend class="visually-hidden">Win rate</legend>
@@ -50,6 +37,19 @@
         <div class="tooltip" id="tooltip" hidden></div>
       </div>
 
+      <div class="pick-row">
+        <div class="hero-search">
+          <label for="hero-search-input" class="visually-hidden">Add a hero</label>
+          <div class="hero-search-field">
+            <input id="hero-search-input" type="text" role="combobox" placeholder="Add a hero"
+                   aria-autocomplete="list" aria-expanded="false" aria-controls="hero-suggestions"
+                   autocomplete="off" autocapitalize="words" spellcheck="false">
+            <ul id="hero-suggestions" class="hero-suggestions" role="listbox" aria-label="Matching heroes" hidden></ul>
+          </div>
+        </div>
+        <div id="picked-heroes" class="picked-heroes"></div>
+      </div>
+
       <p class="load-error" id="load-error" hidden></p>
     </section>
 
@@ -66,6 +66,6 @@
     <p>Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
   </footer>
 
-  <script src="app.js?v=21"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>
