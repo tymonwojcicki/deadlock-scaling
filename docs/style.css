@@ -478,16 +478,6 @@ p {
   font-family: var(--font-body);
 }
 
-.phase-band {
-  fill: var(--surface);
-}
-
-.phase-label {
-  font-size: 14px;
-  font-weight: 600;
-  fill: var(--ink-soft);
-}
-
 .tick-label {
   font-size: 13px;
   fill: var(--ink-soft);

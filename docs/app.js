@@ -314,7 +314,7 @@ function drawChart() {
   const width = chartSvg.clientWidth;
   const height = chartSvg.clientHeight;
   const isNarrow = width < 560;
-  const margin = { top: 30, right: isNarrow ? 12 : 140, bottom: 30, left: 52 };
+  const margin = { top: 16, right: isNarrow ? 12 : 140, bottom: 30, left: 52 };
 
   // Symmetric around zero and scaled to the drawn lines, so hiding other heroes zooms in on the picked ones.
   const scaledHeroes = visibleHeroes().length > 0 ? visibleHeroes() : state.heroes;
@@ -333,7 +333,6 @@ function drawChart() {
   chartGeometry = { scaleX, scaleY, margin, width, height };
 
   chartSvg.replaceChildren();
-  drawPhaseBands(scaleX, margin, height);
   if (state.showGameLengths) drawGameLengthBars(scaleX, margin, height);
   drawGrid(scaleX, scaleY, verticalExtent, margin, width, height, isNarrow);
 
@@ -372,17 +371,6 @@ function drawChart() {
     svgElement("line", { id: "crosshair", y1: margin.top, y2: height - margin.bottom, class: "crosshair", visibility: "hidden" }),
     svgElement("path", { id: "hovered-line", class: "hovered-line", visibility: "hidden", "clip-path": "url(#plot-clip)" }),
   );
-}
-
-function drawPhaseBands(scaleX, margin, height) {
-  PHASES.forEach((phase, index) => {
-    const left = scaleX(phase.startSeconds);
-    const right = scaleX(phase.endSeconds);
-    if (index % 2 === 1) {
-      chartSvg.append(svgElement("rect", { x: left, y: margin.top - 26, width: right - left, height: height - margin.bottom - margin.top + 26, class: "phase-band" }));
-    }
-    chartSvg.append(svgElement("text", { x: (left + right) / 2, y: margin.top - 10, "text-anchor": "middle", class: "phase-label" }, `${phase.name} game`));
-  });
 }
 
 // Bars along the bottom of the plot: how many games end in each interval, as a share per minute so that
