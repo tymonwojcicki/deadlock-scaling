@@ -600,9 +600,16 @@ p {
 
 /* Methodology article */
 
+.reading-page {
+  --page-width: 720px;
+}
+
 .article {
-  max-width: 72ch;
   padding-block: 56px;
+}
+
+.article p {
+  max-width: none;
 }
 
 .article table {
