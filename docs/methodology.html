@@ -24,7 +24,7 @@
 
       <h2>Data</h2>
       <p>
-        Matches come from the <a href="https://deadlock-api.com">Deadlock API</a> data lake: 500,960 matches played
+        Matches come from the <a href="https://deadlock-api.com" target="_blank" rel="noopener">Deadlock API</a> data lake: 500,960 matches played
         after the 26 November 2026 patch, sampled evenly across that period.
       </p>
       <ul>
@@ -142,7 +142,7 @@
       </ul>
 
       <h2>Reproduce</h2>
-      <p>Code: <a href="https://github.com/tymonwojcicki/deadlock-scaling">GitHub</a>. Runtime is about seven minutes on 16 CPU cores with 15 GB of RAM.</p>
+      <p>Code: <a href="https://github.com/tymonwojcicki/deadlock-scaling" target="_blank" rel="noopener">GitHub</a>. Runtime is about seven minutes on 16 CPU cores with 15 GB of RAM.</p>
       <pre><code>python -m venv .venv &amp;&amp; .venv/bin/pip install -r requirements.txt
 .venv/bin/python ingest.py   # 500k matches into data/match_snapshots
 .venv/bin/python train.py    # out-of-fold win probabilities
@@ -152,10 +152,10 @@
 
   <footer class="site-footer page">
     <p class="small">
-      Match data: <a href="https://deadlock-api.com">deadlock-api.com</a>.
+      Match data: <a href="https://deadlock-api.com" target="_blank" rel="noopener">deadlock-api.com</a>.
       Data: <a href="power_curves.csv">power_curves.csv</a>.
     </p>
-    <p class="small">Vibecoded by <a href="https://github.com/tymonwojcicki">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
+    <p class="small">Vibecoded by <a href="https://github.com/tymonwojcicki" target="_blank" rel="noopener">tymonwojcicki</a> with Claude. Not affiliated with Valve.</p>
   </footer>
 </body>
 </html>
